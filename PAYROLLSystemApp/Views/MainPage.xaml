@@ -216,7 +216,7 @@
         </Grid>
 
         <!-- ==================== WORKSPACE ==================== -->
-        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*,Auto">
+        <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto">
 
             <!-- Top bar -->
             <Grid Grid.Row="0"
@@ -234,13 +234,31 @@
                     <Label Style="{StaticResource Faint}" Text="{Binding PageSubtitle}" />
                 </VerticalStackLayout>
 
-                <!-- Shown while a newer version is available, downloading or ready; opens Help & Updates. -->
-                <Button Grid.Column="1"
-                        Style="{StaticResource PrimaryButton}"
-                        Text="{Binding UpdateBadge}"
-                        IsVisible="{Binding HasUpdate}"
-                        Command="{Binding OpenUpdatesCommand}"
-                        VerticalOptions="Center" />
+                <!--
+                    Version and updates. Opens the panel below the top bar; a dot
+                    marks a newer version that is downloading or ready.
+                -->
+                <Grid Grid.Column="1" VerticalOptions="Center">
+                    <Button Style="{StaticResource GhostButton}"
+                            Text="&#xE946;"
+                            FontFamily="{StaticResource IconFont}"
+                            FontSize="{markup:Font 16}"
+                            Padding="0"
+                            WidthRequest="{markup:Scaled 34}"
+                            Command="{Binding ToggleUpdatePanelCommand}"
+                            ToolTipProperties.Text="{Binding UpdateTooltip}"
+                            SemanticProperties.Description="{Binding UpdateTooltip}"
+                            AutomationId="UpdatesInfo" />
+                    <BoxView IsVisible="{Binding HasUpdate}"
+                             InputTransparent="True"
+                             WidthRequest="8"
+                             HeightRequest="8"
+                             CornerRadius="4"
+                             Margin="0,5,5,0"
+                             HorizontalOptions="End"
+                             VerticalOptions="Start"
+                             Color="{StaticResource Danger}" />
+                </Grid>
 
                 <Label Grid.Column="2"
                        Style="{StaticResource Muted}"
@@ -254,61 +272,22 @@
                         VerticalOptions="Center" />
 
                 <BoxView Grid.ColumnSpan="4" VerticalOptions="End" Style="{StaticResource Divider}" />
-            </Grid>
 
-            <!--
-                Update notice: appears as soon as the background check finds a
-                new release, then follows it through Download to Install.
-            -->
-            <Grid Grid.Row="1"
-                  IsVisible="{Binding ShowsBanner}"
-                  ColumnDefinitions="*,Auto"
-                  ColumnSpacing="12"
-                  Padding="20,10"
-                  BackgroundColor="{AppThemeBinding Light={StaticResource BrandSoftLight}, Dark={StaticResource BrandSoftDark}}">
-
-                <VerticalStackLayout Grid.Column="0" Spacing="3" VerticalOptions="Center">
-                    <Label Style="{StaticResource Body}"
-                           FontAttributes="Bold"
-                           LineBreakMode="WordWrap"
-                           Text="{Binding BannerText}" />
-                    <ProgressBar Progress="{Binding BannerProgress}"
-                                 ProgressColor="{StaticResource Brand}"
-                                 IsVisible="{Binding BannerIsDownloading}" />
-                    <Label Style="{StaticResource Faint}"
-                           LineBreakMode="WordWrap"
-                           Text="{Binding BannerDetail}" />
-                </VerticalStackLayout>
-
-                <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
-                    <Button Style="{StaticResource PrimaryButton}"
-                            Text="Download"
-                            IsVisible="{Binding BannerShowsDownload}"
-                            Command="{Binding DownloadUpdateCommand}" />
-                    <Button Style="{StaticResource PrimaryButton}"
-                            Text="Install"
-                            IsVisible="{Binding BannerShowsInstall}"
-                            Command="{Binding InstallUpdateCommand}" />
-                    <Button Style="{StaticResource SecondaryButton}"
-                            Text="Cancel"
-                            IsVisible="{Binding BannerIsDownloading}"
-                            Command="{Binding CancelUpdateDownloadCommand}" />
-                    <Button Style="{StaticResource SecondaryButton}"
-                            Text="What's new"
-                            Command="{Binding OpenUpdatesCommand}" />
-                    <Button Style="{StaticResource SecondaryButton}"
-                            Text="Later"
-                            IsVisible="{Binding BannerShowsLater}"
-                            Command="{Binding DismissUpdateBannerCommand}" />
-                </HorizontalStackLayout>
-
+                <!-- Download progress: a line along the bottom edge, full width -->
+                <ProgressBar Grid.ColumnSpan="4"
+                             Margin="-20,0"
+                             VerticalOptions="End"
+                             HeightRequest="3"
+                             Progress="{Binding UpdateProgress}"
+                             ProgressColor="{StaticResource Brand}"
+                             IsVisible="{Binding UpdateIsDownloading}" />
             </Grid>
 
             <!-- Section content -->
-            <ContentView Grid.Row="2" x:Name="SectionHost" />
+            <ContentView Grid.Row="1" x:Name="SectionHost" />
 
             <!-- Footer -->
-            <Grid Grid.Row="3"
+            <Grid Grid.Row="2"
                   ColumnDefinitions="*,Auto"
                   Padding="20,0"
                   HeightRequest="{markup:Scaled 30}"
@@ -327,6 +306,75 @@
                        VerticalOptions="Center" />
             </Grid>
         </Grid>
+      </Grid>
+
+      <!--
+          Update panel, opened by the ⓘ button. Hidden (not just transparent)
+          when closed, so it never takes clicks meant for the page underneath.
+      -->
+      <Grid IsVisible="{Binding IsUpdatePanelOpen}">
+          <!-- Clicking anywhere outside the panel closes it. Not fully
+               transparent: Windows does not hit-test a transparent fill. -->
+          <BoxView Color="#01000000">
+              <BoxView.GestureRecognizers>
+                  <TapGestureRecognizer Command="{Binding CloseUpdatePanelCommand}" />
+              </BoxView.GestureRecognizers>
+          </BoxView>
+
+          <Border Style="{StaticResource Card}"
+                  HorizontalOptions="End"
+                  VerticalOptions="Start"
+                  WidthRequest="{markup:Scaled 380}"
+                  Margin="{Binding UpdatePanelMargin}">
+              <Border.Shadow>
+                  <Shadow Brush="Black" Opacity="0.18" Radius="16" Offset="0,4" />
+              </Border.Shadow>
+
+              <VerticalStackLayout Spacing="10">
+                  <VerticalStackLayout Spacing="1">
+                      <Label Style="{StaticResource SectionHeading}" Text="Updates" />
+                      <Label Style="{StaticResource Faint}" Text="{Binding AppVersion, StringFormat='You are using {0}.'}" />
+                  </VerticalStackLayout>
+
+                  <BoxView Style="{StaticResource Divider}" />
+
+                  <VerticalStackLayout Spacing="4">
+                      <Label Style="{StaticResource Body}"
+                             FontAttributes="Bold"
+                             LineBreakMode="WordWrap"
+                             Text="{Binding UpdateHeadline}" />
+                      <ProgressBar Progress="{Binding UpdateProgress}"
+                                   ProgressColor="{StaticResource Brand}"
+                                   IsVisible="{Binding UpdateIsDownloading}" />
+                      <Label Style="{StaticResource Faint}"
+                             LineBreakMode="WordWrap"
+                             Text="{Binding UpdateDetail}" />
+                  </VerticalStackLayout>
+
+                  <HorizontalStackLayout Spacing="8" HorizontalOptions="End">
+                      <Button Style="{StaticResource SecondaryButton}"
+                              Text="Check now"
+                              IsVisible="{Binding UpdateShowsCheck}"
+                              Command="{Binding CheckForUpdatesCommand}" />
+                      <Button Style="{StaticResource SecondaryButton}"
+                              Text="Cancel download"
+                              IsVisible="{Binding UpdateIsDownloading}"
+                              Command="{Binding CancelUpdateDownloadCommand}" />
+                      <Button Style="{StaticResource SecondaryButton}"
+                              Text="Details"
+                              ToolTipProperties.Text="Release notes and more in Help &amp; Updates"
+                              Command="{Binding OpenUpdatesCommand}" />
+                      <Button Style="{StaticResource PrimaryButton}"
+                              Text="Download"
+                              IsVisible="{Binding UpdateShowsDownload}"
+                              Command="{Binding DownloadUpdateCommand}" />
+                      <Button Style="{StaticResource PrimaryButton}"
+                              Text="Install"
+                              IsVisible="{Binding UpdateShowsInstall}"
+                              Command="{Binding InstallUpdateCommand}" />
+                  </HorizontalStackLayout>
+              </VerticalStackLayout>
+          </Border>
       </Grid>
 
       <!-- The dialog layer is added here at runtime; see MainPage.ShowSectionAsync. -->

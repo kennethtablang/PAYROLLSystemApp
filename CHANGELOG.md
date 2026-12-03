@@ -17,6 +17,17 @@ Format for a new version (newest at the top, heading must be `## <version>`):
 - ...
 ```
 
+## 1.5
+
+### Changed
+- **Updates download by themselves.** When a new version is published, the app
+  downloads it in the background while you work. Installing still waits for an
+  administrator to choose **Install**, which backs up the database first.
+- **The blue update bar is gone.** Updates now live behind the **ⓘ** button in
+  the top bar. A red dot shows when a new version is downloading or ready. A thin
+  line along the bottom of the top bar shows download progress. Click **ⓘ** to
+  see the status and to **Install**, **Cancel download** or **Check now**.
+
 ## 1.4
 
 ### Fixed

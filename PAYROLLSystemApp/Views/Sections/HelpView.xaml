@@ -29,7 +29,7 @@
                             <Label Style="{StaticResource SectionHeading}" Text="Updates" />
                             <Label Style="{StaticResource Faint}"
                                    LineBreakMode="WordWrap"
-                                   Text="{Binding CurrentVersion, StringFormat='You are using {0}. While this PC is connected to the internet, new versions are looked for automatically. Nothing is downloaded or installed until you choose to.'}" />
+                                   Text="{Binding CurrentVersion, StringFormat='You are using {0}. While this PC is connected to the internet, new versions are looked for and downloaded automatically. Nothing is installed until an administrator chooses Install.'}" />
                         </VerticalStackLayout>
 
                         <Button Grid.Column="1"

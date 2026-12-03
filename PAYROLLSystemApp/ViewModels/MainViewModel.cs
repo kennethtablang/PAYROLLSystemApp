@@ -132,9 +132,9 @@ public sealed partial class MainViewModel : BaseViewModel, IDisposable
         PageSubtitle = string.Empty;
         Clock = string.Empty;
         FooterStatus = string.Empty;
-        UpdateBadge = string.Empty;
-        BannerText = string.Empty;
-        BannerDetail = string.Empty;
+        UpdateTooltip = string.Empty;
+        UpdateHeadline = string.Empty;
+        UpdateDetail = string.Empty;
 
         BuildNavigation();
         ApplyCompact(_preferences.CompactSidebar);
@@ -169,54 +169,71 @@ public sealed partial class MainViewModel : BaseViewModel, IDisposable
 
     public string AppVersion => $"Payroll MS v{Services.AppVersion.Display}";
 
-    // ===================================================== update notice
+    // ===================================================== updates (ⓘ in the top bar)
 
-    /// <summary>"Update 1.2 available" in the top bar; empty when up to date.</summary>
+    /// <summary>A newer version exists: the ⓘ button carries a dot.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasUpdate))]
-    public partial string UpdateBadge { get; set; }
+    public partial bool HasUpdate { get; set; }
 
-    public bool HasUpdate => !string.IsNullOrEmpty(UpdateBadge);
+    /// <summary>The ⓘ button's tooltip, e.g. "Update 1.5 ready to install".</summary>
+    [ObservableProperty]
+    public partial string UpdateTooltip { get; set; }
+
+    /// <summary>The panel the ⓘ button opens under the top bar.</summary>
+    [ObservableProperty]
+    public partial bool IsUpdatePanelOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string UpdateHeadline { get; set; }
+
+    [ObservableProperty]
+    public partial string UpdateDetail { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateShowsDownload))]
+    [NotifyPropertyChangedFor(nameof(UpdateIsDownloading))]
+    [NotifyPropertyChangedFor(nameof(UpdateShowsInstall))]
+    [NotifyPropertyChangedFor(nameof(UpdateShowsCheck))]
+    public partial UpdateStage CurrentUpdateStage { get; set; }
+
+    /// <summary>0 to 1: the line along the bottom of the top bar while downloading.</summary>
+    [ObservableProperty]
+    public partial double UpdateProgress { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UpdateShowsCheck))]
+    public partial bool IsCheckingForUpdates { get; set; }
 
     /// <summary>
-    /// The strip under the top bar that announces a release the moment the
-    /// background check finds it, then follows it through download to Install.
+    /// Downloads start by themselves; this is only left showing when one was
+    /// cancelled or failed, as the way to try again.
     /// </summary>
-    [ObservableProperty]
-    public partial bool ShowsBanner { get; set; }
+    public bool UpdateShowsDownload => CurrentUpdateStage == UpdateStage.Available;
 
-    [ObservableProperty]
-    public partial string BannerText { get; set; }
+    public bool UpdateIsDownloading => CurrentUpdateStage == UpdateStage.Downloading;
 
-    [ObservableProperty]
-    public partial string BannerDetail { get; set; }
+    public bool UpdateShowsInstall => CurrentUpdateStage == UpdateStage.Ready && _installer.CanInstall;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BannerShowsDownload))]
-    [NotifyPropertyChangedFor(nameof(BannerIsDownloading))]
-    [NotifyPropertyChangedFor(nameof(BannerShowsInstall))]
-    [NotifyPropertyChangedFor(nameof(BannerShowsLater))]
-    public partial UpdateStage BannerStage { get; set; }
+    public bool UpdateShowsCheck => CurrentUpdateStage == UpdateStage.UpToDate && !IsCheckingForUpdates;
 
-    [ObservableProperty]
-    public partial double BannerProgress { get; set; }
+    /// <summary>Puts the panel just under the top bar, whose height follows the text size.</summary>
+    public Thickness UpdatePanelMargin => new(0, Math.Round(52 * TextScale.Factor) + 6, 16, 0);
 
-    public bool BannerShowsDownload => BannerStage == UpdateStage.Available;
-
-    public bool BannerIsDownloading => BannerStage == UpdateStage.Downloading;
-
-    public bool BannerShowsInstall => BannerStage == UpdateStage.Ready && _installer.CanInstall;
-
-    public bool BannerShowsLater => BannerStage != UpdateStage.Downloading;
-
-    /// <summary>
-    /// "Later" hides the banner for this version at this stage until the next
-    /// sign-in. When it moves on (finishes downloading) it shows again.
-    /// </summary>
-    private (Version Version, UpdateStage Stage)? _dismissed;
+    /// <summary>The installer may have to explain a refusal; it stays in the panel until the state moves on.</summary>
+    private (UpdateStage Stage, string Text)? _installProblem;
 
     [RelayCommand]
-    private void OpenUpdates() => _navigator.NavigateTo(AppSection.Help);
+    private void ToggleUpdatePanel() => IsUpdatePanelOpen = !IsUpdatePanelOpen;
+
+    [RelayCommand]
+    private void CloseUpdatePanel() => IsUpdatePanelOpen = false;
+
+    [RelayCommand]
+    private void OpenUpdates()
+    {
+        IsUpdatePanelOpen = false;
+        _navigator.NavigateTo(AppSection.Help);
+    }
 
     [RelayCommand]
     private void DownloadUpdate() => _ = _updates.DownloadAsync();
@@ -225,22 +242,36 @@ public sealed partial class MainViewModel : BaseViewModel, IDisposable
     private void CancelUpdateDownload() => _updates.CancelDownload();
 
     [RelayCommand]
-    private async Task InstallUpdateAsync()
+    private async Task CheckForUpdatesAsync()
     {
-        if (await _installer.InstallAsync() is { } problem)
+        IsCheckingForUpdates = true;
+        UpdateHeadline = "Checking for updates…";
+
+        try
         {
-            BannerDetail = problem;
+            await _updates.CheckAsync();
+        }
+        finally
+        {
+            IsCheckingForUpdates = false;
             ShowUpdateNotice();
         }
     }
 
     [RelayCommand]
-    private void DismissUpdateBanner()
+    private async Task InstallUpdateAsync()
     {
-        if (_updates.Available is { } update)
-            _dismissed = (update.Version, _updates.Stage);
+        // The installer asks to confirm in a dialog; the panel would sit over it.
+        IsUpdatePanelOpen = false;
 
-        ShowsBanner = false;
+        if (await _installer.InstallAsync() is { } problem)
+        {
+            // Recorded against the stage the refusal left behind (a vanished
+            // file drops back to Available), so it clears once that moves on.
+            _installProblem = (_updates.Stage, problem);
+            ShowUpdateNotice();
+            IsUpdatePanelOpen = true;
+        }
     }
 
     private void OnUpdatesChanged(object? sender, EventArgs e) =>
@@ -251,43 +282,51 @@ public sealed partial class MainViewModel : BaseViewModel, IDisposable
         var update = _updates.Available;
         var stage = update is null ? UpdateStage.UpToDate : _updates.Stage;
 
-        UpdateBadge = (update, stage) switch
-        {
-            (null, _) => string.Empty,
-            (_, UpdateStage.Downloading) => $"Downloading {update.VersionDisplay}… {_updates.DownloadProgress:P0}",
-            (_, UpdateStage.Ready) => $"Update {update.VersionDisplay} ready to install",
-            _ => $"Update {update.VersionDisplay} available"
-        };
+        if (_installProblem is { } shown && shown.Stage != stage)
+            _installProblem = null;
+
+        CurrentUpdateStage = stage;
+        UpdateProgress = _updates.DownloadProgress;
+        HasUpdate = update is not null;
 
         if (update is null)
         {
-            ShowsBanner = false;
+            var last = _updates.LastCheck;
+
+            UpdateTooltip = "About this version and updates";
+            UpdateHeadline = IsCheckingForUpdates || last is null
+                ? "Checking for updates…"
+                : last.Message;
+            UpdateDetail = last is { Succeeded: true }
+                ? $"Last checked {_updates.LastCheckedAt:h:mm tt}. New versions download by themselves while this PC is online."
+                : "New versions are looked for again automatically once the PC is back online.";
             return;
         }
 
-        var stageChanged = BannerStage != stage;
-        BannerStage = stage;
-        BannerProgress = _updates.DownloadProgress;
+        UpdateTooltip = stage switch
+        {
+            UpdateStage.Downloading => $"Downloading update {update.VersionDisplay}… {_updates.DownloadProgress:P0}",
+            UpdateStage.Ready => $"Update {update.VersionDisplay} ready to install",
+            _ => $"Update {update.VersionDisplay} available"
+        };
 
-        BannerText = stage switch
+        UpdateHeadline = stage switch
         {
             UpdateStage.Downloading => $"Downloading version {update.VersionDisplay}… {_updates.DownloadProgress:P0}",
             UpdateStage.Ready => $"Version {update.VersionDisplay} is downloaded and ready to install.",
-            _ => $"A new version is available: {update.Title} ({update.VersionDisplay})."
+            _ => $"Version {update.VersionDisplay} is available."
         };
 
-        if (stage == UpdateStage.Available && _updates.DownloadError is { } error)
-            BannerDetail = error;
-        else if (stage == UpdateStage.Ready && !_installer.CanInstall)
-            BannerDetail = "An administrator can install it from Help & Updates.";
-        else if (stage == UpdateStage.Available)
-            BannerDetail = $"{update.SizeDisplay}. Download it now; nothing is installed until you choose Install.";
-        else if (stageChanged || stage == UpdateStage.Downloading)
-            BannerDetail = stage == UpdateStage.Ready
-                ? "The app backs up the database before installing and reopens by itself."
-                : "You can keep working while it downloads.";
-
-        ShowsBanner = _dismissed != (update.Version, stage);
+        UpdateDetail = stage switch
+        {
+            _ when _installProblem is { } problem => problem.Text,
+            UpdateStage.Downloading => $"{update.Title} · {update.SizeDisplay}. It downloads by itself; you can keep working.",
+            UpdateStage.Ready when _installer.CanInstall =>
+                "Installing backs up the database first, then the app closes and reopens by itself.",
+            UpdateStage.Ready => "An administrator can sign in and install it.",
+            _ when _updates.DownloadError is { } error => error,
+            _ => $"{update.Title} · {update.SizeDisplay}. The download was stopped; choose Download to fetch it."
+        };
     }
 
     /// <summary>
@@ -383,7 +422,8 @@ public sealed partial class MainViewModel : BaseViewModel, IDisposable
         Tick();
 
         // Checks now, then every half hour while online and soon after the PC
-        // reconnects. No internet simply means no banner until there is.
+        // reconnects, downloading whatever it finds. No internet simply means
+        // nothing to show until there is.
         ShowUpdateNotice();
         _updates.StartMonitoring();
 

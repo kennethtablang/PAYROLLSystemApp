@@ -169,7 +169,7 @@ public sealed partial class HelpViewModel : BaseViewModel, IDisposable
         {
             UpdateStage.Downloading => $"Downloading version {update?.VersionDisplay}…",
             UpdateStage.Ready => $"Version {update?.VersionDisplay} is downloaded and ready to install.",
-            UpdateStage.Available => $"Version {update?.VersionDisplay} is available. Download it when convenient; it is not installed until you choose Install.",
+            UpdateStage.Available => $"Version {update?.VersionDisplay} is available. Choose Download to fetch it; it is not installed until you choose Install.",
             _ when last is null => "Checking for updates…",
             _ when !last.Succeeded => last.Message + " Updates are checked again automatically once the PC is back online.",
             _ => $"{last.Message} Last checked {_updates.LastCheckedAt:h:mm tt}."

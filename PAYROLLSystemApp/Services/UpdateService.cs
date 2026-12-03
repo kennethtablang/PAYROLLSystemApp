@@ -122,7 +122,8 @@ public interface IUpdateService
     /// <summary>
     /// Starts checking GitHub in the background: now, every half hour while
     /// online, every few minutes while offline, and shortly after the PC
-    /// reconnects. Safe to call more than once.
+    /// reconnects. A new release it finds is downloaded straight away (never
+    /// installed). Safe to call more than once.
     /// </summary>
     void StartMonitoring();
 
@@ -160,8 +161,8 @@ public sealed class UpdateException(string message, bool isConnectionProblem = f
 /// Updates come from the project's GitHub Releases: the developer publishes a
 /// release carrying <c>PayrollSystemSetup-x.y.exe</c> and its <c>.sha256</c>, and
 /// every installed copy that is online notices it within half an hour (sooner
-/// after reconnecting). Nothing is downloaded until someone chooses Download,
-/// and nothing is installed until an administrator chooses Install.
+/// after reconnecting) and downloads it in the background. Nothing is installed
+/// until an administrator chooses Install.
 ///
 /// <para><b>Why a checksum alone is not enough.</b> The checksum sits in the
 /// same release as the installer, so anyone able to publish a release could
@@ -237,8 +238,11 @@ public sealed partial class UpdateService : IUpdateService
     private CancellationTokenSource? _downloadCancel;
     private int _reportedPercent = -1;
 
-    /// <summary>A download someone started was cut off by the connection; finish it once back online.</summary>
+    /// <summary>A download was cut off by the connection; finish it once back online.</summary>
     private bool _resumeWhenOnline;
+
+    /// <summary>The version already downloaded automatically once; see <see cref="DownloadAutomatically"/>.</summary>
+    private Version? _autoDownloaded;
 
     private string? _readyPath;
     private string? _readyHash;
@@ -300,16 +304,8 @@ public sealed partial class UpdateService : IUpdateService
 
             try
             {
+                // CheckAsync also starts (or resumes) the download by itself.
                 succeeded = (await CheckAsync().ConfigureAwait(false)).Succeeded;
-
-                // Someone already chose to download this and the connection
-                // dropped half-way. Pick it up again without asking twice.
-                bool resume;
-                lock (_lock)
-                    resume = succeeded && _resumeWhenOnline && Stage == UpdateStage.Available;
-
-                if (resume)
-                    _ = DownloadAsync();
             }
             catch (Exception ex)
             {
@@ -341,12 +337,43 @@ public sealed partial class UpdateService : IUpdateService
         {
             var result = await QueryAsync(cancellation).ConfigureAwait(false);
             Record(result);
+            DownloadAutomatically(result);
             return result;
         }
         finally
         {
             _checkGate.Release();
         }
+    }
+
+    /// <summary>
+    /// A release that is found is downloaded straight away, in the background:
+    /// downloading changes nothing, and it means Install is ready when an
+    /// administrator gets to it. Installing is never automatic.
+    ///
+    /// <para>Each version is fetched automatically once. If that is cut off by
+    /// the connection it resumes when the PC is back online; if someone cancels
+    /// it, or the file is refused (bad signature, wrong checksum), it waits for
+    /// someone to choose Download, so a bad release is not fetched every half
+    /// hour.</para>
+    /// </summary>
+    private void DownloadAutomatically(UpdateCheckResult result)
+    {
+        bool start;
+
+        lock (_lock)
+        {
+            start = result.Succeeded &&
+                    Stage == UpdateStage.Available &&
+                    Available is { } update &&
+                    (_resumeWhenOnline || _autoDownloaded != update.Version);
+
+            if (start)
+                _autoDownloaded = Available!.Version;
+        }
+
+        if (start)
+            _ = DownloadAsync();
     }
 
     private async Task<UpdateCheckResult> QueryAsync(CancellationToken cancellation)
