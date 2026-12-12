@@ -284,7 +284,7 @@ public sealed class DataManagementService : IDataManagementService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DataManagementService] {ex}");
+            ErrorLog.Write("DataManagementService", ex);
 
             return DataOperationResult.Fail(
                 "The backup could not be written. Check that the destination folder is available.");
@@ -436,7 +436,7 @@ public sealed class DataManagementService : IDataManagementService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DataManagementService] {ex}");
+            ErrorLog.Write("DataManagementService", ex);
 
             return DataOperationResult.Fail("The file could not be deleted.");
         }
@@ -496,7 +496,7 @@ public sealed class DataManagementService : IDataManagementService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DataManagementService] {ex}");
+            ErrorLog.Write("DataManagementService", ex);
 
             return DataOperationResult.Fail(
                 "The database could not be replaced. Nothing was changed; the file may be in use.");
@@ -663,7 +663,7 @@ public sealed class DataManagementService : IDataManagementService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[DataManagementService] {ex}");
+            ErrorLog.Write("DataManagementService", ex);
 
             return DataOperationResult.Fail(
                 "The archive could not be written, so nothing was recorded as archived.");

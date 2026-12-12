@@ -135,11 +135,20 @@ public sealed class SessionService : ISessionService
 
         var user = CurrentUser;
 
-        await _audit.WriteAsync(AuditActions.AccessDenied, nameof(User), user?.Id, false,
-            user is null
-                ? $"Unauthenticated attempt to {attemptedAction}."
-                : $"Role {user.RoleDisplayName} is not permitted to {attemptedAction}.",
-            user?.Username, user?.Id).ConfigureAwait(false);
+        // The refusal stands whether or not it could be written down; a
+        // database error here must not turn "access denied" into a crash.
+        try
+        {
+            await _audit.WriteAsync(AuditActions.AccessDenied, nameof(User), user?.Id, false,
+                user is null
+                    ? $"Unauthenticated attempt to {attemptedAction}."
+                    : $"Role {user.RoleDisplayName} is not permitted to {attemptedAction}.",
+                user?.Username, user?.Id).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("Audit of a refused action", ex);
+        }
 
         return false;
     }

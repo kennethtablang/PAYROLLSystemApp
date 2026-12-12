@@ -309,7 +309,7 @@ public sealed partial class UpdateService : IUpdateService
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"[UpdateService] background check: {ex}");
+                ErrorLog.Write("UpdateService: background check", ex);
             }
 
             // Sleep until the interval passes or the PC reconnects, whichever is first.
@@ -409,7 +409,7 @@ public sealed partial class UpdateService : IUpdateService
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
         {
-            Debug.WriteLine($"[UpdateService] {ex}");
+            ErrorLog.Write("UpdateService", ex);
             return new(false, null, "The update information could not be read.");
         }
     }
@@ -559,7 +559,7 @@ public sealed partial class UpdateService : IUpdateService
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[UpdateService] {ex}");
+            ErrorLog.Write("UpdateService", ex);
             return Failed("The update could not be downloaded. Try again later.", resume: false);
         }
         finally
@@ -650,7 +650,7 @@ public sealed partial class UpdateService : IUpdateService
         {
             // Includes the HttpClient timeout and the stall limit, which both
             // surface as a cancellation nobody asked for. The partial file stays.
-            Debug.WriteLine($"[UpdateService] {ex}");
+            ErrorLog.Write("UpdateService", ex);
             throw new UpdateException(
                 "The download was interrupted. It will carry on from where it stopped once the internet connection is back.",
                 isConnectionProblem: true);

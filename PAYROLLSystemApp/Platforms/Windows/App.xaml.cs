@@ -16,7 +16,20 @@ namespace PAYROLLSystemApp.WinUI
         /// </summary>
         public App()
         {
+            // Before anything opens the database: a second copy hands over to
+            // the first and leaves. See SingleInstance.
+            if (!SingleInstance.Claim())
+                Environment.Exit(0);
+
             this.InitializeComponent();
+
+            // An error on the screen's thread that nothing else caught. Without
+            // this the window simply vanishes; see CrashGuard.
+            UnhandledException += (_, e) =>
+            {
+                var error = e.Exception ?? new Exception(e.Message);
+                e.Handled = PAYROLLSystemApp.Services.CrashGuard.Handle(error, $"Screen error: {e.Message}");
+            };
         }
 
         protected override MauiApp CreateMauiApp() => MauiProgram.CreateMauiApp();

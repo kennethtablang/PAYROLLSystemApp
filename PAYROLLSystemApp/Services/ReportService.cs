@@ -619,7 +619,7 @@ public sealed class ReportService : IReportService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ReportService] {ex}");
+            ErrorLog.Write("ReportService", ex);
 
             return ExportResult.Fail(
                 "The file could not be written. Check that the destination folder is available.");

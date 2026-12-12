@@ -13,6 +13,9 @@ namespace PAYROLLSystemApp
     {
         public static MauiApp CreateMauiApp()
         {
+            // First, so even a failure while starting up is recorded.
+            CrashGuard.Install();
+
             var builder = MauiApp.CreateBuilder();
             builder
                 .UseMauiApp<App>()

@@ -91,7 +91,7 @@ public sealed class UpdateInstaller(
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[UpdateInstaller] {ex}");
+            ErrorLog.Write("UpdateInstaller", ex);
             return "The installer could not be started. If Windows asked for permission, choose Yes and try again.";
         }
 

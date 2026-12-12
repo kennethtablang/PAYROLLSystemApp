@@ -296,7 +296,7 @@ public sealed class PayslipService : IPayslipService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[PayslipService] {ex}");
+            ErrorLog.Write("PayslipService", ex);
 
             return ExportResult.Fail(
                 "The file could not be written. Check that the destination folder is available.");

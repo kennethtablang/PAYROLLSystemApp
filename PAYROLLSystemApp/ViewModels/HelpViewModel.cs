@@ -364,7 +364,7 @@ public sealed partial class HelpViewModel : BaseViewModel, IDisposable
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[HelpViewModel] {ex}");
+            ErrorLog.Write("HelpViewModel", ex);
             ShowError($"The folder could not be opened. The file is {path}");
         }
     }

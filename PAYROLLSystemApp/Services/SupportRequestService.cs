@@ -132,7 +132,7 @@ public sealed class SupportRequestService : ISupportRequestService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            System.Diagnostics.Debug.WriteLine($"[SupportRequestService] {ex}");
+            ErrorLog.Write("SupportRequestService", ex);
             return new(false, "The request file could not be written. Close any attached file that is open and try again.");
         }
 
@@ -196,6 +196,21 @@ public sealed class SupportRequestService : ISupportRequestService
 
         if (databaseCopy is not null)
             zip.CreateEntryFromFile(databaseCopy, $"database/{Path.GetFileName(databaseCopy)}", CompressionLevel.Optimal);
+
+        // The errors this PC has recorded: what "Something went wrong" was,
+        // which nobody on site can see. Error messages and where in the code
+        // they happened, not a copy of the database.
+        foreach (var log in ErrorLog.Files())
+        {
+            try
+            {
+                zip.CreateEntryFromFile(log, $"logs/{Path.GetFileName(log)}", CompressionLevel.Optimal);
+            }
+            catch (IOException)
+            {
+                // Being written to at this instant. The request is still worth sending.
+            }
+        }
     }
 
     private static string Describe(SupportRequest request, SupportRequestDraft draft, User user)

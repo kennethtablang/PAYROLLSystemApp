@@ -390,7 +390,7 @@ public sealed partial class PayslipsViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[PayslipsViewModel] {ex}");
+            ErrorLog.Write("PayslipsViewModel", ex);
             ShowError($"No application is available to open the file. It is saved at {ExportedPath}");
         }
     });
@@ -407,7 +407,7 @@ public sealed partial class PayslipsViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[OpenAfterExport] {ex}");
+            ErrorLog.Write("OpenAfterExport", ex);
         }
     }
 }

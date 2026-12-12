@@ -76,9 +76,26 @@ public partial class MainPage : ContentPage
     }
 
     private async void OnNavigated(object? sender, AppSection section) =>
-        await ShowSectionAsync(section);
+        await ShowSectionSafelyAsync(section);
 
-    private async void ShowSection(AppSection section) => await ShowSectionAsync(section);
+    private async void ShowSection(AppSection section) => await ShowSectionSafelyAsync(section);
+
+    /// <summary>
+    /// These run as event handlers, where an error would close the app: a
+    /// section that fails to build or load is reported, and the rest of the
+    /// app stays usable.
+    /// </summary>
+    private async Task ShowSectionSafelyAsync(AppSection section)
+    {
+        try
+        {
+            await ShowSectionAsync(section);
+        }
+        catch (Exception ex)
+        {
+            CrashGuard.Handle(ex, $"Opening {AppSections.Get(section).Title}");
+        }
+    }
 
     private async Task ShowSectionAsync(AppSection section)
     {

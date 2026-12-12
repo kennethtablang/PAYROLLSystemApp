@@ -797,7 +797,7 @@ public sealed partial class LeaveViewModel : BaseViewModel
             // The preview is a convenience. A failure here must not stop the
             // form being filled in; the service validates again on submit.
             FilePreview = string.Empty;
-            System.Diagnostics.Debug.WriteLine($"[{nameof(LeaveViewModel)}] preview: {ex}");
+            ErrorLog.Write($"{nameof(LeaveViewModel)}: preview", ex);
         }
     }
 

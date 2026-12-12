@@ -75,7 +75,7 @@ public abstract partial class BaseViewModel : ObservableObject
         catch (Exception ex)
         {
             ShowError("Something went wrong. Please try again.");
-            System.Diagnostics.Debug.WriteLine($"[{GetType().Name}] {ex}");
+            ErrorLog.Write(GetType().Name, ex);
         }
         finally
         {

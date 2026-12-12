@@ -15,7 +15,18 @@ public partial class LoginPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await _viewModel.LoadAsync();
+
+        // Only decides whether to show the first-run hint. If the database
+        // cannot be read here, Sign in reports it properly; the app must not
+        // close over a hint.
+        try
+        {
+            await _viewModel.LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Services.ErrorLog.Write("Sign-in screen", ex);
+        }
     }
 
     /// <summary>Collapse the brand panel when the window is too narrow for it.</summary>

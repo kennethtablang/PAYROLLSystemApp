@@ -210,7 +210,7 @@ public sealed partial class SettingsViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[SettingsViewModel] {ex}");
+            ErrorLog.Write("SettingsViewModel", ex);
             ShowError($"The folder could not be opened. It is {ExportsFolder}");
         }
     }

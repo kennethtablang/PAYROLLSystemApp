@@ -17,6 +17,21 @@ Format for a new version (newest at the top, heading must be `## <version>`):
 - ...
 ```
 
+## 1.6
+
+### Fixed
+- **Fewer sudden closes.** An unexpected error now shows a message and the app
+  stays open, instead of the window disappearing. This covers opening a screen,
+  the sign-in screen, and errors inside buttons and lists.
+- **Opening the app twice no longer runs two copies.** The second click brings
+  the window that is already open to the front. Two copies at once could fail
+  with "database is locked" in the middle of work.
+
+### Changed
+- **Errors are now recorded on this PC.** When something goes wrong, the details
+  are saved, and they go with every request file from **Help & Updates**. So
+  when you report a problem, the developer can see exactly what happened.
+
 ## 1.5
 
 ### Changed

@@ -595,7 +595,7 @@ public sealed partial class ReportsViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[ReportsViewModel] {ex}");
+            ErrorLog.Write("ReportsViewModel", ex);
             ShowError($"No application is available to open the file. It is saved at {ExportedPath}");
         }
     });
@@ -612,7 +612,7 @@ public sealed partial class ReportsViewModel : BaseViewModel
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[OpenAfterExport] {ex}");
+            ErrorLog.Write("OpenAfterExport", ex);
         }
     }
 }
