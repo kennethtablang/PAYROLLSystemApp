@@ -251,7 +251,13 @@ public sealed class PayrollRunService : IPayrollRunService
         return candidates;
     }
 
-    public async Task<SaveResult<PayrollRun>> CreateRunAsync(
+    /// <summary>All-or-nothing: see <see cref="PayrollDatabase.InTransactionAsync{T}"/>.</summary>
+    public Task<SaveResult<PayrollRun>> CreateRunAsync(
+        int payPeriodId, PayrollRunType runType, IReadOnlyList<int> employeeIds,
+        string remarks, User performedBy) =>
+        _database.InTransactionAsync(() => CreateRunCoreAsync(payPeriodId, runType, employeeIds, remarks, performedBy));
+
+    private async Task<SaveResult<PayrollRun>> CreateRunCoreAsync(
         int payPeriodId, PayrollRunType runType, IReadOnlyList<int> employeeIds,
         string remarks, User performedBy)
     {
@@ -340,7 +346,11 @@ public sealed class PayrollRunService : IPayrollRunService
     // FR-051 – FR-059 — calculating
     // =====================================================================
 
-    public async Task<CalculationResult> CalculateAsync(int runId, User performedBy)
+    /// <summary>All-or-nothing: see <see cref="PayrollDatabase.InTransactionAsync{T}"/>.</summary>
+    public Task<CalculationResult> CalculateAsync(int runId, User performedBy) =>
+        _database.InTransactionAsync(() => CalculateCoreAsync(runId, performedBy));
+
+    private async Task<CalculationResult> CalculateCoreAsync(int runId, User performedBy)
     {
         if (!performedBy.Can(Permission.RunPayroll))
         {
@@ -862,8 +872,15 @@ public sealed class PayrollRunService : IPayrollRunService
     /// was computed from (NFR-037), and loan balances are decremented (FR-055).
     ///
     /// <para>There is no way back. Everything before this point is reversible.</para>
+    ///
+    /// <para>All-or-nothing (<see cref="PayrollDatabase.InTransactionAsync{T}"/>):
+    /// the loans, the attendance lock, the run and the period change together,
+    /// so a failure part-way can never take an instalment twice on a retry.</para>
     /// </summary>
-    public async Task<SaveResult<PayrollRun>> PostAsync(int runId, User performedBy)
+    public Task<SaveResult<PayrollRun>> PostAsync(int runId, User performedBy) =>
+        _database.InTransactionAsync(() => PostCoreAsync(runId, performedBy));
+
+    private async Task<SaveResult<PayrollRun>> PostCoreAsync(int runId, User performedBy)
     {
         if (!performedBy.Can(Permission.ApprovePayroll) && !performedBy.Can(Permission.RunPayroll))
             return await RefuseAsync<PayrollRun>(performedBy, "post a payroll run").ConfigureAwait(false);
@@ -995,7 +1012,11 @@ public sealed class PayrollRunService : IPayrollRunService
         return applied;
     }
 
-    public async Task<SaveResult<PayrollRun>> DiscardAsync(int runId, string reason, User performedBy)
+    /// <summary>All-or-nothing: see <see cref="PayrollDatabase.InTransactionAsync{T}"/>.</summary>
+    public Task<SaveResult<PayrollRun>> DiscardAsync(int runId, string reason, User performedBy) =>
+        _database.InTransactionAsync(() => DiscardCoreAsync(runId, reason, performedBy));
+
+    private async Task<SaveResult<PayrollRun>> DiscardCoreAsync(int runId, string reason, User performedBy)
     {
         if (!performedBy.Can(Permission.RunPayroll))
             return await RefuseAsync<PayrollRun>(performedBy, "discard a payroll run").ConfigureAwait(false);

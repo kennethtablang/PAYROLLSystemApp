@@ -178,7 +178,12 @@ public sealed class TimesheetService : ITimesheetService
         return SaveResult<PeriodTimesheet>.Ok(saved, "Timesheet saved.");
     }
 
-    public async Task<SaveResult<IReadOnlyList<PeriodTimesheet>>> SaveManyAsync(
+    /// <summary>All-or-nothing: see <see cref="PayrollDatabase.InTransactionAsync{T}"/>.</summary>
+    public Task<SaveResult<IReadOnlyList<PeriodTimesheet>>> SaveManyAsync(
+        IReadOnlyList<PeriodTimesheet> sheets, User performedBy) =>
+        _database.InTransactionAsync(() => SaveManyCoreAsync(sheets, performedBy));
+
+    private async Task<SaveResult<IReadOnlyList<PeriodTimesheet>>> SaveManyCoreAsync(
         IReadOnlyList<PeriodTimesheet> sheets, User performedBy)
     {
         ArgumentNullException.ThrowIfNull(sheets);

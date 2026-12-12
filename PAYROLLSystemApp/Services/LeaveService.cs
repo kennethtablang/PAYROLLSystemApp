@@ -530,7 +530,12 @@ public sealed class LeaveService : ILeaveService
             $"{type.Name} filed for {employee.DisplayName}: {request.Days:0.##} day(s) awaiting a decision.");
     }
 
-    public async Task<LeaveSaveResult> DecideAsync(
+    /// <summary>All-or-nothing: see <see cref="PayrollDatabase.InTransactionAsync{T}"/>.</summary>
+    public Task<LeaveSaveResult> DecideAsync(
+        int id, bool approve, string remarks, bool grantAsUnpaid, User performedBy) =>
+        _database.InTransactionAsync(() => DecideCoreAsync(id, approve, remarks, grantAsUnpaid, performedBy));
+
+    private async Task<LeaveSaveResult> DecideCoreAsync(
         int id, bool approve, string remarks, bool grantAsUnpaid, User performedBy)
     {
         if (!performedBy.Can(Permission.ManageLeave))
@@ -660,7 +665,11 @@ public sealed class LeaveService : ILeaveService
         return LeaveSaveResult.Ok(request, message);
     }
 
-    public async Task<LeaveSaveResult> CancelAsync(int id, string reason, User performedBy)
+    /// <summary>All-or-nothing: see <see cref="PayrollDatabase.InTransactionAsync{T}"/>.</summary>
+    public Task<LeaveSaveResult> CancelAsync(int id, string reason, User performedBy) =>
+        _database.InTransactionAsync(() => CancelCoreAsync(id, reason, performedBy));
+
+    private async Task<LeaveSaveResult> CancelCoreAsync(int id, string reason, User performedBy)
     {
         var connection = await _database.GetConnectionAsync().ConfigureAwait(false);
 

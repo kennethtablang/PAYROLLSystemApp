@@ -258,7 +258,12 @@ public sealed class EmployeeService : IEmployeeService
 
     // ------------------------------------------------------------- writing
 
-    public async Task<EmployeeSaveResult> SaveAsync(
+    /// <summary>All-or-nothing: see <see cref="PayrollDatabase.InTransactionAsync{T}"/>.</summary>
+    public Task<EmployeeSaveResult> SaveAsync(
+        Employee employee, User performedBy, string rateChangeReason = "") =>
+        _database.InTransactionAsync(() => SaveCoreAsync(employee, performedBy, rateChangeReason));
+
+    private async Task<EmployeeSaveResult> SaveCoreAsync(
         Employee employee, User performedBy, string rateChangeReason = "")
     {
         if (!performedBy.Can(Permission.ManageEmployees))

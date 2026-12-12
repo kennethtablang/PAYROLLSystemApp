@@ -23,6 +23,11 @@ Format for a new version (newest at the top, heading must be `## <version>`):
 - **Fewer sudden closes.** An unexpected error now shows a message and the app
   stays open, instead of the window disappearing. This covers opening a screen,
   the sign-in screen, and errors inside buttons and lists.
+- **No more half-saved payroll.** Calculating, posting and discarding a run,
+  creating a run, saving a timesheet sheet, deciding or cancelling leave, and
+  saving an employee now save completely or not at all. Before, an error part
+  way through could leave a run with no payslips, or move loan balances without
+  closing the run, so a second Post took the instalment twice.
 - **Opening the app twice no longer runs two copies.** The second click brings
   the window that is already open to the front. Two copies at once could fail
   with "database is locked" in the middle of work.

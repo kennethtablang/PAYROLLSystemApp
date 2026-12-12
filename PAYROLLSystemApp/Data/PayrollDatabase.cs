@@ -1,5 +1,6 @@
 using PAYROLLSystemApp.Models;
 using PAYROLLSystemApp.Security;
+using PAYROLLSystemApp.Services;
 using SQLite;
 
 namespace PAYROLLSystemApp.Data;
@@ -23,19 +24,154 @@ public sealed partial class PayrollDatabase
         SQLiteOpenFlags.SharedCache |
         SQLiteOpenFlags.FullMutex;
 
+    /// <summary>
+    /// The transaction connection's flags. Without SharedCache on purpose: that
+    /// keeps it out of sqlite-net's pool entry for the main connection (the
+    /// pool is keyed by path and flags), so it is a second, separate handle
+    /// with its own view of the file.
+    /// </summary>
+    private const SQLiteOpenFlags TransactionFlags =
+        SQLiteOpenFlags.ReadWrite |
+        SQLiteOpenFlags.FullMutex;
+
+    /// <summary>
+    /// How long a statement waits for the other connection to finish writing
+    /// before failing with "database is locked". sqlite-net's default is a
+    /// tenth of a second, far shorter than calculating a large run.
+    /// </summary>
+    private static readonly TimeSpan BusyTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long work outside a transaction waits for one to finish. Past this
+    /// it goes ahead (and SQLite's own locking still keeps it out of the
+    /// transaction's way), so a mistake can never freeze the app for good.
+    /// </summary>
+    private static readonly TimeSpan TransactionWait = TimeSpan.FromSeconds(60);
+
     private readonly IPasswordHasher _passwordHasher;
     private readonly SemaphoreSlim _initGate = new(1, 1);
 
+    /// <summary>One transaction at a time; held for its whole length.</summary>
+    private readonly SemaphoreSlim _transactionGate = new(1, 1);
+
+    /// <summary>
+    /// The transaction the current piece of work is inside, if any. Flows
+    /// down every await, so a service called from inside a transaction gets
+    /// the transaction's connection from <see cref="GetConnectionAsync"/>
+    /// without being told.
+    /// </summary>
+    private readonly AsyncLocal<SQLiteAsyncConnection?> _ambient = new();
+
     private SQLiteAsyncConnection? _connection;
+    private SQLiteAsyncConnection? _transactionConnection;
     private bool _initialised;
 
     public PayrollDatabase(IPasswordHasher passwordHasher)
+        : this(passwordHasher, Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName))
+    {
+    }
+
+    /// <summary>For tests: a database file anywhere, never the live one.</summary>
+    internal PayrollDatabase(IPasswordHasher passwordHasher, string databasePath)
     {
         _passwordHasher = passwordHasher;
-        DatabasePath = Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName);
+        DatabasePath = databasePath;
     }
 
     public string DatabasePath { get; }
+
+    /// <summary>
+    /// Runs <paramref name="work"/> as one all-or-nothing change: if it throws,
+    /// every write it made, in any service, is undone.
+    ///
+    /// <para><b>Why this exists.</b> Calculating a run deletes its payslips and
+    /// writes new ones; posting one moves loan balances, locks attendance and
+    /// closes the period. Done as separate writes, an error half-way left a run
+    /// with no employees on it, or loan instalments that a second Post would
+    /// take again.</para>
+    ///
+    /// <para><b>How.</b> The work runs on a second connection inside
+    /// <c>BEGIN IMMEDIATE</c>. Every <see cref="GetConnectionAsync"/> made by
+    /// that work returns the transaction's connection (see
+    /// <see cref="_ambient"/>), so services need no changes inside. Work
+    /// outside waits until the transaction ends, so nothing sees it half-done.
+    /// Called again from inside a transaction, it simply joins it.</para>
+    ///
+    /// <para>Only a thrown error rolls back. A method that answers "refused"
+    /// or "not valid" has usually written exactly one thing, the audit entry
+    /// saying so, and that must stay.</para>
+    /// </summary>
+    public async Task<T> InTransactionAsync<T>(Func<Task<T>> work)
+    {
+        if (_ambient.Value is not null)
+            return await work().ConfigureAwait(false);
+
+        // Schema ready, and any other transaction finished, before taking ours.
+        await GetConnectionAsync().ConfigureAwait(false);
+
+        await _transactionGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var transaction = await TransactionConnectionAsync().ConfigureAwait(false);
+
+            await transaction.ExecuteAsync("BEGIN IMMEDIATE").ConfigureAwait(false);
+            _ambient.Value = transaction;
+
+            try
+            {
+                var result = await work().ConfigureAwait(false);
+                await transaction.ExecuteAsync("COMMIT").ConfigureAwait(false);
+                return result;
+            }
+            catch
+            {
+                try
+                {
+                    await transaction.ExecuteAsync("ROLLBACK").ConfigureAwait(false);
+                }
+                catch (Exception rollbackError)
+                {
+                    // SQLite rolls back by itself on some errors; nothing left to undo.
+                    ErrorLog.Write("Transaction rollback", rollbackError);
+                }
+
+                throw;
+            }
+            finally
+            {
+                _ambient.Value = null;
+            }
+        }
+        finally
+        {
+            _transactionGate.Release();
+        }
+    }
+
+    private async Task<SQLiteAsyncConnection> TransactionConnectionAsync()
+    {
+        if (_transactionConnection is not null)
+            return _transactionConnection;
+
+        _transactionConnection = new SQLiteAsyncConnection(DatabasePath, TransactionFlags);
+        _transactionConnection.GetConnection().BusyTimeout = BusyTimeout;
+
+        // Opens the file now, so a problem shows here and not after BEGIN.
+        await _transactionConnection.ExecuteScalarAsync<int>("SELECT 1").ConfigureAwait(false);
+        return _transactionConnection;
+    }
+
+    /// <summary>Work outside a transaction waits for one in progress to end.</summary>
+    private async Task WaitForTransactionAsync()
+    {
+        if (_transactionGate.CurrentCount > 0)
+            return;
+
+        if (await _transactionGate.WaitAsync(TransactionWait).ConfigureAwait(false))
+            _transactionGate.Release();
+        else
+            ErrorLog.Write("Database", $"Went ahead after waiting {TransactionWait.TotalSeconds:0} s for a transaction to finish.");
+    }
 
     /// <summary>
     /// Credentials for the two accounts seeded on a brand new database: the
@@ -54,6 +190,11 @@ public sealed partial class PayrollDatabase
 
     public async Task<SQLiteAsyncConnection> GetConnectionAsync()
     {
+        if (_ambient.Value is { } transaction)
+            return transaction;
+
+        await WaitForTransactionAsync().ConfigureAwait(false);
+
         if (_initialised && _connection is not null)
             return _connection;
 
@@ -63,7 +204,11 @@ public sealed partial class PayrollDatabase
             if (_initialised && _connection is not null)
                 return _connection;
 
-            _connection ??= new SQLiteAsyncConnection(DatabasePath, Flags);
+            if (_connection is null)
+            {
+                _connection = new SQLiteAsyncConnection(DatabasePath, Flags);
+                _connection.GetConnection().BusyTimeout = BusyTimeout;
+            }
 
             // Before anything is created: a rate table built around the old
             // (detachment, position) key has to lose its position column, and it
@@ -170,7 +315,11 @@ public sealed partial class PayrollDatabase
             if (_connection is not null)
                 await _connection.CloseAsync().ConfigureAwait(false);
 
+            if (_transactionConnection is not null)
+                await _transactionConnection.CloseAsync().ConfigureAwait(false);
+
             _connection = null;
+            _transactionConnection = null;
             _initialised = false;
 
             // The pool holds its own handle to the file. Without this the
