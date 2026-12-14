@@ -170,11 +170,11 @@ clients.
 
 ## Known gaps
 
-- **The regression checks are still small.** `tests/PayrollChecks` covers
-  transactions, one full run with a loan, SQL backups, sign-in recovery and
-  the policy choices (74 checks). The 341-check harness from 2026-09-22 (leave, holidays,
-  statutory tables, adjustment and final-pay runs) was lost with its temporary
-  folder; its areas should be added back here as they are next touched.
+- **The regression checks don't cover everything yet.** `tests/PayrollChecks`
+  (154 checks) covers transactions, payroll runs of every kind, statutory
+  tables, leave credits, the legacy screen's pricing and deductions (with
+  fixed contributions), SQL backups, sign-in recovery and the policy choices. Not yet: reports, attendance-based
+  (punch) pay, holidays on the attendance path, and employee import.
 - **Git LFS quota.** Each installer (~100 MB) committed through LFS counts
   against GitHub's free LFS storage and bandwidth (about 1 GB each). Now that
   installers are attached to GitHub Releases, which have no such quota,

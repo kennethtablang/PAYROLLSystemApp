@@ -293,7 +293,10 @@ public sealed class EmployeeService : IEmployeeService
 
             await _audit.WriteAsync(AuditActions.EmployeeCreated, nameof(Employee), employee.Id, true,
                 $"Created employee {employee.EmployeeNumber} — {employee.FullName}, " +
-                $"{employee.EmploymentStatusDisplay}, hired {employee.HireDate:dd MMM yyyy}.",
+                $"{employee.EmploymentStatusDisplay}, hired {employee.HireDate:dd MMM yyyy}." +
+                (employee.FixedContributionsSummary.Length > 0
+                    ? $" Fixed contributions instead of the tables: {employee.FixedContributionsSummary}."
+                    : string.Empty),
                 performedBy.Username, performedBy.Id).ConfigureAwait(false);
 
             // The opening rate is the first row of the history, so the series
@@ -334,11 +337,23 @@ public sealed class EmployeeService : IEmployeeService
             existing.PayType != employee.PayType ||
             existing.PayFrequency != employee.PayFrequency;
 
+        // Fixed contributions bypass the agency tables, so a change to them is
+        // written out in full: it is what an inspector would ask about.
+        var fixedBefore = existing.FixedContributionsSummary;
+        var fixedAfter = employee.FixedContributionsSummary;
+
+        var fixedNote = fixedBefore == fixedAfter
+            ? string.Empty
+            : fixedAfter.Length == 0
+                ? " Fixed contributions removed; all three now follow the tables."
+                : $" Fixed contributions instead of the tables: {fixedAfter}.";
+
         await connection.UpdateAsync(employee).ConfigureAwait(false);
 
         await _audit.WriteAsync(AuditActions.EmployeeUpdated, nameof(Employee), employee.Id, true,
             $"Updated employee {employee.EmployeeNumber} — {employee.FullName}." +
             (rateChanged ? " Compensation changed; see the salary rate history." : string.Empty) +
+            fixedNote +
             (notesChanged ? " Notes changed." : string.Empty),
             performedBy.Username, performedBy.Id).ConfigureAwait(false);
 
@@ -585,6 +600,13 @@ public sealed class EmployeeService : IEmployeeService
         // (FR-063), so nothing downstream inherits a stray third digit.
         employee.BasicRate = Math.Round(employee.BasicRate, 2, MidpointRounding.AwayFromZero);
         employee.MonthlyAllowance = Math.Round(employee.MonthlyAllowance, 2, MidpointRounding.AwayFromZero);
+
+        employee.SssFixedEmployee = PayrollRounding.Money(employee.SssFixedEmployee);
+        employee.SssFixedEmployer = PayrollRounding.Money(employee.SssFixedEmployer);
+        employee.PhilHealthFixedEmployee = PayrollRounding.Money(employee.PhilHealthFixedEmployee);
+        employee.PhilHealthFixedEmployer = PayrollRounding.Money(employee.PhilHealthFixedEmployer);
+        employee.PagIbigFixedEmployee = PayrollRounding.Money(employee.PagIbigFixedEmployee);
+        employee.PagIbigFixedEmployer = PayrollRounding.Money(employee.PagIbigFixedEmployer);
     }
 
     private async Task<List<FieldError>> ValidateAsync(
@@ -632,6 +654,13 @@ public sealed class EmployeeService : IEmployeeService
         if (employee.MonthlyAllowance < 0)
             errors.Add(new FieldError(nameof(Employee.MonthlyAllowance), "The allowance cannot be negative."));
 
+        AddFixedContributionErrors(errors, "SSS", employee.ExemptFromSss, employee.SssIsFixed,
+            employee.SssFixedEmployee, employee.SssFixedEmployer, nameof(Employee.SssFixedEmployee));
+        AddFixedContributionErrors(errors, "PhilHealth", employee.ExemptFromPhilHealth, employee.PhilHealthIsFixed,
+            employee.PhilHealthFixedEmployee, employee.PhilHealthFixedEmployer, nameof(Employee.PhilHealthFixedEmployee));
+        AddFixedContributionErrors(errors, "Pag-IBIG", employee.ExemptFromPagIbig, employee.PagIbigIsFixed,
+            employee.PagIbigFixedEmployee, employee.PagIbigFixedEmployer, nameof(Employee.PagIbigFixedEmployee));
+
         if (employee.BirthDate is { } birth)
         {
             if (birth.Date >= DateTime.Today)
@@ -660,6 +689,34 @@ public sealed class EmployeeService : IEmployeeService
         await AddDuplicateIdErrorsAsync(connection, employee, errors).ConfigureAwait(false);
 
         return errors;
+    }
+
+    /// <summary>
+    /// A fixed contribution must be a real choice: not alongside an exemption,
+    /// which would silently win, and not a negative or empty amount, which a
+    /// fixed amount of nothing would amount to.
+    /// </summary>
+    private static void AddFixedContributionErrors(
+        List<FieldError> errors, string agency, bool exempt, bool isFixed,
+        decimal employeeShare, decimal employerShare, string field)
+    {
+        if (!isFixed)
+            return;
+
+        if (exempt)
+        {
+            errors.Add(new FieldError(field,
+                $"{agency} is set both as exempt and as a fixed amount. Choose one."));
+        }
+        else if (employeeShare < 0m || employerShare < 0m)
+        {
+            errors.Add(new FieldError(field, $"The fixed {agency} amounts cannot be negative."));
+        }
+        else if (employeeShare == 0m && employerShare == 0m)
+        {
+            errors.Add(new FieldError(field,
+                $"Enter the fixed {agency} amounts, or turn the fixed amount off. To deduct nothing, mark the employee exempt."));
+        }
     }
 
     /// <summary>

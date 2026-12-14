@@ -19,6 +19,15 @@ lines. What it covers today:
 - **Policy choices:** each choice in Company & rules and on leave types pays
   the way it says, and its default pays the way the system did before the
   choice existed.
+- **Statutory tables:** SSS, PhilHealth, Pag-IBIG and withholding tax
+  against figures worked out by hand from the published rules, and the
+  contributions on an actual payslip.
+- **Leave, adjustment runs and final pay:** credits are spent on approval and
+  refunded on cancelling; a correction run pays only the correction; final
+  pay's 13th month and SIL conversion.
+- **The legacy screen (`Sample.jpg`):** every earning on the client's old
+  screen reproduced to the centavo. With the old screen's deductions set as
+  fixed contribution amounts, the net pay matches it too (₱7,700.85).
 - **Restoring at the sign-in screen:** a damaged database is detected and
   restored from a backup, from a SQL copy, or from a file brought in from
   elsewhere. The damaged file is kept. Restoring is refused while the database

@@ -178,6 +178,61 @@ public class Employee
 
     public bool ExemptFromPagIbig { get; set; }
 
+    // ------------------------------------------- fixed contributions
+
+    // How the client's previous system worked (2026-12-14): a set peso amount
+    // per employee instead of reading the agency's table. Off for everyone by
+    // default, so every existing record keeps being computed from the tables.
+    // The amounts are a month's worth and follow the company's contribution
+    // schedule like a table figure would, so a remittance still adds up to one
+    // month whatever the schedule. Exempt wins over fixed; the save refuses both.
+
+    /// <summary>Take the amounts below for SSS instead of the contribution table.</summary>
+    public bool SssIsFixed { get; set; }
+
+    /// <summary>Employee share a month.</summary>
+    public decimal SssFixedEmployee { get; set; }
+
+    /// <summary>Employer share a month, EC included: nothing else is added.</summary>
+    public decimal SssFixedEmployer { get; set; }
+
+    public bool PhilHealthIsFixed { get; set; }
+
+    public decimal PhilHealthFixedEmployee { get; set; }
+
+    public decimal PhilHealthFixedEmployer { get; set; }
+
+    public bool PagIbigIsFixed { get; set; }
+
+    public decimal PagIbigFixedEmployee { get; set; }
+
+    public decimal PagIbigFixedEmployer { get; set; }
+
+    /// <summary>
+    /// "SSS ₱300.00 / ₱600.00, Pag-IBIG ₱200.00 / ₱200.00 a month (employee /
+    /// employer)", or empty when every contribution comes from the tables.
+    /// Written to the audit log, because it is a figure remitted to an agency.
+    /// </summary>
+    [Ignore]
+    public string FixedContributionsSummary
+    {
+        get
+        {
+            var parts = new List<string>();
+
+            if (SssIsFixed)
+                parts.Add($"SSS ₱{SssFixedEmployee:N2} / ₱{SssFixedEmployer:N2}");
+            if (PhilHealthIsFixed)
+                parts.Add($"PhilHealth ₱{PhilHealthFixedEmployee:N2} / ₱{PhilHealthFixedEmployer:N2}");
+            if (PagIbigIsFixed)
+                parts.Add($"Pag-IBIG ₱{PagIbigFixedEmployee:N2} / ₱{PagIbigFixedEmployer:N2}");
+
+            return parts.Count == 0
+                ? string.Empty
+                : string.Join(", ", parts) + " a month (employee / employer)";
+        }
+    }
+
     // ------------------------------------------- bank details (FR-082)
 
     [MaxLength(60)]

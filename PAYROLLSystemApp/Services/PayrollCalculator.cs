@@ -1138,6 +1138,10 @@ public static class PayrollCalculator
     /// agencies define them. PhilHealth reads monthly <em>basic salary</em>; SSS
     /// and Pag-IBIG read monthly <em>compensation</em>, which includes the
     /// allowances flagged as part of the contribution base.</para>
+    ///
+    /// <para>An employee with a fixed amount for an agency skips that agency's
+    /// table entirely: the monthly amount on the record is apportioned by the
+    /// same share, and no "no schedule in force" blocker applies to it.</para>
     /// </summary>
     private static void AddStatutory(
         EmployeePayrollInput input, PayrollContext ctx, Payslip payslip,
@@ -1168,7 +1172,22 @@ public static class PayrollCalculator
         var compensation = payslip.MonthlyBasis + topUp;
 
         // ------------------------------------------------------------- SSS
-        if (!employee.ExemptFromSss)
+        if (!employee.ExemptFromSss && employee.SssIsFixed)
+        {
+            var ee = PayrollRounding.Money(employee.SssFixedEmployee * share);
+
+            // The fixed employer figure is the whole of it: no WISP split and
+            // no separate EC, because the amount was set as one number.
+            payslip.EmployerSss = PayrollRounding.Money(employee.SssFixedEmployer * share);
+
+            if (ee > 0m)
+            {
+                payslip.EmployeeSss = ee;
+                lines.Add(Deduction(ctx, PayComponentCodes.Sss, "SSS contribution", ee,
+                    note: FixedNote(employee.SssFixedEmployee, share)));
+            }
+        }
+        else if (!employee.ExemptFromSss)
         {
             var bracket = ctx.Statutory.SssFor(compensation);
 
@@ -1203,7 +1222,19 @@ public static class PayrollCalculator
         }
 
         // ------------------------------------------------------ PhilHealth
-        if (!employee.ExemptFromPhilHealth)
+        if (!employee.ExemptFromPhilHealth && employee.PhilHealthIsFixed)
+        {
+            var ee = PayrollRounding.Money(employee.PhilHealthFixedEmployee * share);
+            payslip.EmployerPhilHealth = PayrollRounding.Money(employee.PhilHealthFixedEmployer * share);
+
+            if (ee > 0m)
+            {
+                payslip.EmployeePhilHealth = ee;
+                lines.Add(Deduction(ctx, PayComponentCodes.PhilHealth, "PhilHealth premium", ee,
+                    note: FixedNote(employee.PhilHealthFixedEmployee, share)));
+            }
+        }
+        else if (!employee.ExemptFromPhilHealth)
         {
             if (ctx.Statutory.PhilHealth is not { } philHealth)
             {
@@ -1231,7 +1262,19 @@ public static class PayrollCalculator
         }
 
         // --------------------------------------------------------- Pag-IBIG
-        if (!employee.ExemptFromPagIbig)
+        if (!employee.ExemptFromPagIbig && employee.PagIbigIsFixed)
+        {
+            var ee = PayrollRounding.Money(employee.PagIbigFixedEmployee * share);
+            payslip.EmployerPagIbig = PayrollRounding.Money(employee.PagIbigFixedEmployer * share);
+
+            if (ee > 0m)
+            {
+                payslip.EmployeePagIbig = ee;
+                lines.Add(Deduction(ctx, PayComponentCodes.PagIbig, "Pag-IBIG contribution", ee,
+                    note: FixedNote(employee.PagIbigFixedEmployee, share)));
+            }
+        }
+        else if (!employee.ExemptFromPagIbig)
         {
             if (ctx.Statutory.PagIbig is not { } pagIbig)
             {
@@ -1267,6 +1310,10 @@ public static class PayrollCalculator
         return type is { IsPartOfContributionBase: true } &&
                type.Category != EarningCategory.BasicPay;
     }
+
+    private static string FixedNote(decimal monthly, decimal share) =>
+        $"Fixed amount of {PayrollRounding.Format(monthly)} a month, set on the employee record." +
+        ShareNote(share);
 
     private static string ShareNote(decimal share) =>
         share >= 1m ? " Whole month taken this run." : $" {share:P0} of the month taken this run.";

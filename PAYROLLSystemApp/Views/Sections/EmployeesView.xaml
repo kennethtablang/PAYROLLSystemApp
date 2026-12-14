@@ -600,6 +600,59 @@
                         </HorizontalStackLayout>
                     </Grid>
 
+                    <!-- ================ Fixed contributions ================ -->
+                    <Label Style="{StaticResource Body}" Text="Fixed contribution amounts" Margin="0,6,0,0" />
+                    <Label Style="{StaticResource Faint}"
+                           Text="Off means the amount comes from the agency's table, which follows the law and updates when the table does. On means the set amount below is deducted every month whatever the salary, as the previous system did. Amounts are a month's worth and are taken on the company's contribution schedule. A fixed amount below the table means remitting less than the law requires." />
+
+                    <Grid ColumnDefinitions="150,*,*" ColumnSpacing="10">
+                        <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
+                            <Label Style="{StaticResource Body}" Text="Fixed SSS" LineBreakMode="NoWrap" VerticalOptions="Center" />
+                            <Switch IsToggled="{Binding FormSssFixed}" WidthRequest="46" VerticalOptions="Center" OnColor="{StaticResource Brand}" />
+                        </HorizontalStackLayout>
+                        <controls:FormEntry Grid.Column="1"
+                                            Label="EMPLOYEE, A MONTH"
+                                            Text="{Binding FormSssFixedEmployee}"
+                                            ErrorText="{Binding ErrSssFixed}"
+                                            IsVisible="{Binding FormSssFixed}" />
+                        <controls:FormEntry Grid.Column="2"
+                                            Label="EMPLOYER, A MONTH (WITH EC)"
+                                            Text="{Binding FormSssFixedEmployer}"
+                                            IsVisible="{Binding FormSssFixed}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="150,*,*" ColumnSpacing="10">
+                        <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
+                            <Label Style="{StaticResource Body}" Text="Fixed PhilHealth" LineBreakMode="NoWrap" VerticalOptions="Center" />
+                            <Switch IsToggled="{Binding FormPhilHealthFixed}" WidthRequest="46" VerticalOptions="Center" OnColor="{StaticResource Brand}" />
+                        </HorizontalStackLayout>
+                        <controls:FormEntry Grid.Column="1"
+                                            Label="EMPLOYEE, A MONTH"
+                                            Text="{Binding FormPhilHealthFixedEmployee}"
+                                            ErrorText="{Binding ErrPhilHealthFixed}"
+                                            IsVisible="{Binding FormPhilHealthFixed}" />
+                        <controls:FormEntry Grid.Column="2"
+                                            Label="EMPLOYER, A MONTH"
+                                            Text="{Binding FormPhilHealthFixedEmployer}"
+                                            IsVisible="{Binding FormPhilHealthFixed}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="150,*,*" ColumnSpacing="10">
+                        <HorizontalStackLayout Grid.Column="0" Spacing="6" VerticalOptions="Center">
+                            <Label Style="{StaticResource Body}" Text="Fixed Pag-IBIG" LineBreakMode="NoWrap" VerticalOptions="Center" />
+                            <Switch IsToggled="{Binding FormPagIbigFixed}" WidthRequest="46" VerticalOptions="Center" OnColor="{StaticResource Brand}" />
+                        </HorizontalStackLayout>
+                        <controls:FormEntry Grid.Column="1"
+                                            Label="EMPLOYEE, A MONTH"
+                                            Text="{Binding FormPagIbigFixedEmployee}"
+                                            ErrorText="{Binding ErrPagIbigFixed}"
+                                            IsVisible="{Binding FormPagIbigFixed}" />
+                        <controls:FormEntry Grid.Column="2"
+                                            Label="EMPLOYER, A MONTH"
+                                            Text="{Binding FormPagIbigFixedEmployer}"
+                                            IsVisible="{Binding FormPagIbigFixed}" />
+                    </Grid>
+
                     <BoxView Style="{StaticResource Divider}" />
 
                     <!-- ================ Bank and record state ================ -->

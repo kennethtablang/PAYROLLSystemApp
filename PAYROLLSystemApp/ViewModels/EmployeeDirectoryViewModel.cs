@@ -389,6 +389,44 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
     [ObservableProperty]
     public partial bool FormExemptPagIbig { get; set; }
 
+    // Fixed contributions instead of the agency tables. Monthly amounts,
+    // typed as text like every other money field here.
+    [ObservableProperty]
+    public partial bool FormSssFixed { get; set; }
+
+    [ObservableProperty]
+    public partial string FormSssFixedEmployee { get; set; }
+
+    [ObservableProperty]
+    public partial string FormSssFixedEmployer { get; set; }
+
+    [ObservableProperty]
+    public partial bool FormPhilHealthFixed { get; set; }
+
+    [ObservableProperty]
+    public partial string FormPhilHealthFixedEmployee { get; set; }
+
+    [ObservableProperty]
+    public partial string FormPhilHealthFixedEmployer { get; set; }
+
+    [ObservableProperty]
+    public partial bool FormPagIbigFixed { get; set; }
+
+    [ObservableProperty]
+    public partial string FormPagIbigFixedEmployee { get; set; }
+
+    [ObservableProperty]
+    public partial string FormPagIbigFixedEmployer { get; set; }
+
+    [ObservableProperty]
+    public partial string ErrSssFixed { get; set; }
+
+    [ObservableProperty]
+    public partial string ErrPhilHealthFixed { get; set; }
+
+    [ObservableProperty]
+    public partial string ErrPagIbigFixed { get; set; }
+
     [ObservableProperty]
     public partial string FormBankName { get; set; }
 
@@ -732,6 +770,16 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
         FormExemptPhilHealth = employee.ExemptFromPhilHealth;
         FormExemptPagIbig = employee.ExemptFromPagIbig;
 
+        FormSssFixed = employee.SssIsFixed;
+        FormSssFixedEmployee = employee.SssFixedEmployee.ToString("0.00");
+        FormSssFixedEmployer = employee.SssFixedEmployer.ToString("0.00");
+        FormPhilHealthFixed = employee.PhilHealthIsFixed;
+        FormPhilHealthFixedEmployee = employee.PhilHealthFixedEmployee.ToString("0.00");
+        FormPhilHealthFixedEmployer = employee.PhilHealthFixedEmployer.ToString("0.00");
+        FormPagIbigFixed = employee.PagIbigIsFixed;
+        FormPagIbigFixedEmployee = employee.PagIbigFixedEmployee.ToString("0.00");
+        FormPagIbigFixedEmployer = employee.PagIbigFixedEmployer.ToString("0.00");
+
         FormBankName = employee.BankName;
         FormBankAccount = employee.BankAccountNumber;
         FormNotes = employee.Notes ?? string.Empty;
@@ -774,6 +822,24 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
         if (!TryParseMoney(FormAllowance, out var allowance))
         {
             ErrAllowance = "Enter the allowance as a number, e.g. 2000.00";
+            ModalError = "Correct the highlighted fields and try again.";
+            return;
+        }
+
+        if (!TryParseFixed(FormSssFixed, FormSssFixedEmployee, FormSssFixedEmployer,
+                out var sssEe, out var sssEr))
+            ErrSssFixed = "Enter both SSS amounts as numbers, e.g. 300.00";
+
+        if (!TryParseFixed(FormPhilHealthFixed, FormPhilHealthFixedEmployee, FormPhilHealthFixedEmployer,
+                out var phEe, out var phEr))
+            ErrPhilHealthFixed = "Enter both PhilHealth amounts as numbers, e.g. 96.00";
+
+        if (!TryParseFixed(FormPagIbigFixed, FormPagIbigFixedEmployee, FormPagIbigFixedEmployer,
+                out var hdmfEe, out var hdmfEr))
+            ErrPagIbigFixed = "Enter both Pag-IBIG amounts as numbers, e.g. 200.00";
+
+        if (ErrSssFixed.Length > 0 || ErrPhilHealthFixed.Length > 0 || ErrPagIbigFixed.Length > 0)
+        {
             ModalError = "Correct the highlighted fields and try again.";
             return;
         }
@@ -822,6 +888,18 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
         employee.ExemptFromSss = FormExemptSss;
         employee.ExemptFromPhilHealth = FormExemptPhilHealth;
         employee.ExemptFromPagIbig = FormExemptPagIbig;
+
+        // Amounts are kept when the switch is off, so turning it back on finds
+        // them again; the engine ignores them while it is off.
+        employee.SssIsFixed = FormSssFixed;
+        employee.SssFixedEmployee = sssEe;
+        employee.SssFixedEmployer = sssEr;
+        employee.PhilHealthIsFixed = FormPhilHealthFixed;
+        employee.PhilHealthFixedEmployee = phEe;
+        employee.PhilHealthFixedEmployer = phEr;
+        employee.PagIbigIsFixed = FormPagIbigFixed;
+        employee.PagIbigFixedEmployee = hdmfEe;
+        employee.PagIbigFixedEmployer = hdmfEr;
 
         employee.BankName = FormBankName;
         employee.BankAccountNumber = FormBankAccount;
@@ -1125,6 +1203,9 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
                 case nameof(Employee.PhilHealthNumber): ErrPhilHealth = error.Message; break;
                 case nameof(Employee.PagIbigNumber): ErrPagIbig = error.Message; break;
                 case nameof(Employee.Tin): ErrTin = error.Message; break;
+                case nameof(Employee.SssFixedEmployee): ErrSssFixed = error.Message; break;
+                case nameof(Employee.PhilHealthFixedEmployee): ErrPhilHealthFixed = error.Message; break;
+                case nameof(Employee.PagIbigFixedEmployee): ErrPagIbigFixed = error.Message; break;
 
                 // A message with no field to sit beside must still be seen,
                 // so it falls back to the dialog's banner rather than vanishing.
@@ -1152,6 +1233,9 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
         ErrPhilHealth = string.Empty;
         ErrPagIbig = string.Empty;
         ErrTin = string.Empty;
+        ErrSssFixed = string.Empty;
+        ErrPhilHealthFixed = string.Empty;
+        ErrPagIbigFixed = string.Empty;
     }
 
     private void ResetForm()
@@ -1198,6 +1282,16 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
         FormExemptPhilHealth = false;
         FormExemptPagIbig = false;
 
+        FormSssFixed = false;
+        FormSssFixedEmployee = "0.00";
+        FormSssFixedEmployer = "0.00";
+        FormPhilHealthFixed = false;
+        FormPhilHealthFixedEmployee = "0.00";
+        FormPhilHealthFixedEmployer = "0.00";
+        FormPagIbigFixed = false;
+        FormPagIbigFixedEmployee = "0.00";
+        FormPagIbigFixedEmployer = "0.00";
+
         FormBankName = string.Empty;
         FormBankAccount = string.Empty;
         FormNotes = string.Empty;
@@ -1231,6 +1325,21 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
             System.Globalization.NumberStyles.Number,
             System.Globalization.CultureInfo.CurrentCulture,
             out value);
+    }
+
+    /// <summary>
+    /// Both amounts of a fixed contribution. While the switch is off a typo in
+    /// a hidden field must not block the save, so the amounts parse as far as
+    /// they can and an unreadable one is simply kept at zero.
+    /// </summary>
+    private static bool TryParseFixed(
+        bool isFixed, string? employeeText, string? employerText,
+        out decimal employeeShare, out decimal employerShare)
+    {
+        var ok = TryParseMoney(employeeText, out employeeShare) &
+                 TryParseMoney(employerText, out employerShare);
+
+        return ok || !isFixed;
     }
 
     private static Employee Clone(Employee source) => new()
@@ -1271,6 +1380,15 @@ public sealed partial class EmployeeDirectoryViewModel : BaseViewModel
         ExemptFromSss = source.ExemptFromSss,
         ExemptFromPhilHealth = source.ExemptFromPhilHealth,
         ExemptFromPagIbig = source.ExemptFromPagIbig,
+        SssIsFixed = source.SssIsFixed,
+        SssFixedEmployee = source.SssFixedEmployee,
+        SssFixedEmployer = source.SssFixedEmployer,
+        PhilHealthIsFixed = source.PhilHealthIsFixed,
+        PhilHealthFixedEmployee = source.PhilHealthFixedEmployee,
+        PhilHealthFixedEmployer = source.PhilHealthFixedEmployer,
+        PagIbigIsFixed = source.PagIbigIsFixed,
+        PagIbigFixedEmployee = source.PagIbigFixedEmployee,
+        PagIbigFixedEmployer = source.PagIbigFixedEmployer,
         BankName = source.BankName,
         BankAccountNumber = source.BankAccountNumber,
         Notes = source.Notes,

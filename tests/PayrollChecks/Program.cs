@@ -43,6 +43,9 @@ try
     var flowDatabase = await PayrollFlowChecks.RunAsync(root);
     await BackupRecoveryChecks.RunAsync(root, flowDatabase);
     await PolicyChoiceChecks.RunAsync(root);
+    await StatutoryChecks.RunAsync(root);
+    await LeaveAndRunTypeChecks.RunAsync(root);
+    await LegacyScreenChecks.RunAsync(root);
 }
 catch (Exception ex)
 {

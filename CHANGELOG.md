@@ -17,6 +17,19 @@ Format for a new version (newest at the top, heading must be `## <version>`):
 - ...
 ```
 
+## 1.8
+
+### Added
+- **Fixed contribution amounts, per employee.** On the employee form, under
+  the government numbers, SSS, PhilHealth and Pag-IBIG can each be switched
+  to a fixed monthly amount (employee and employer share) instead of the
+  agency's table, as the previous system did. Off for everyone unless you
+  turn it on, so nothing changes by itself. The amounts follow the
+  contribution schedule in Company & rules, the payslip says the amount is
+  fixed, and every change is written to the audit log. A fixed amount below
+  the table means remitting less than the law requires, so check with the
+  agency or your accountant before using it.
+
 ## 1.7
 
 ### Fixed
