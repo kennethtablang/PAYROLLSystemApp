@@ -120,9 +120,9 @@ public sealed class ReportNoteView
 
     public Color TextColor => Severity switch
     {
-        ReportNoteSeverity.Blocking => Color.FromArgb("#B91C1C"),
-        ReportNoteSeverity.Warning => Color.FromArgb("#B45309"),
-        _ => Color.FromArgb("#6B7085")
+        ReportNoteSeverity.Blocking => ThemeColor.Text("#B91C1C"),
+        ReportNoteSeverity.Warning => ThemeColor.Text("#B45309"),
+        _ => ThemeColor.Text("#6B7085")
     };
 }
 

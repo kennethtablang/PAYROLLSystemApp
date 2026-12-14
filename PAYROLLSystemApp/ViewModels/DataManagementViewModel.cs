@@ -19,11 +19,13 @@ public sealed class BackupRow
 
     public string Detail => $"{Info.KindDisplay} · {Info.SizeDisplay} · {Info.StatusDisplay}";
 
-    public bool IsRestorable => Info.IsReadable;
+    public bool IsRestorable => Info.IsRestorable;
 
     public Color StatusColor => Info.IsReadable
-        ? Color.FromArgb("#6B7085")
-        : Color.FromArgb("#B91C1C");
+        ? ThemeColor.Text("#6B7085")
+        : Info.HasSqlCopy
+            ? ThemeColor.Text("#B45309")
+            : ThemeColor.Text("#B91C1C");
 }
 
 /// <summary>One payroll year as the archive list renders it.</summary>
@@ -51,10 +53,10 @@ public sealed class ArchiveYearRow
     public bool HasBlockedReason => !string.IsNullOrWhiteSpace(BlockedReason);
 
     public Color StatusColor => Year.IsPurged
-        ? Color.FromArgb("#B45309")
+        ? ThemeColor.Text("#B45309")
         : Year.IsArchived
-            ? Color.FromArgb("#15803D")
-            : Color.FromArgb("#6B7085");
+            ? ThemeColor.Text("#15803D")
+            : ThemeColor.Text("#6B7085");
 }
 
 /// <summary>
@@ -269,7 +271,7 @@ public sealed partial class DataManagementViewModel : BaseViewModel
 
         if (!row.IsRestorable)
         {
-            ShowError($"{row.FileName} cannot be opened, so it cannot be restored.");
+            ShowError($"{row.FileName} cannot be opened and has no SQL copy, so it cannot be restored.");
             return;
         }
 

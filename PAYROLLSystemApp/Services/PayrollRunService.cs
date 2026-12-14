@@ -632,10 +632,11 @@ public sealed class PayrollRunService : IPayrollRunService
     /// <summary>
     /// FR-062. Unused credits on the leave types that convert to cash.
     ///
-    /// <para>Service incentive leave is left out while it is being accrued into
-    /// every payslip as 5Days Inc.: those payslips have already paid the
+    /// <para>Service incentive leave is left out for anyone whose payslips
+    /// accrue it as 5Days Inc.: those payslips have already paid the
     /// entitlement, and converting the credits on separation would pay the same
-    /// five days a second time.</para>
+    /// five days a second time. Someone the company left out of the accrual
+    /// (monthly staff, by choice) has theirs converted here.</para>
     /// </summary>
     private async Task<decimal> ConvertibleLeaveDaysAsync(Employee employee, int year, PayrollSettings settings)
     {
@@ -643,7 +644,7 @@ public sealed class PayrollRunService : IPayrollRunService
 
         return entitlements
             .Where(e => e.Type.IsConvertibleToCash && e.Remaining > 0m)
-            .Where(e => !(settings.AccrueServiceIncentiveLeave &&
+            .Where(e => !(settings.AccruesServiceIncentiveFor(employee.PayType) &&
                           string.Equals(e.Type.Code, LeaveType.ServiceIncentiveLeaveCode, StringComparison.OrdinalIgnoreCase)))
             .Sum(e => e.Remaining);
     }

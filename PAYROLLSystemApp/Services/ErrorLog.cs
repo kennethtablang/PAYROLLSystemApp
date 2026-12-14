@@ -21,7 +21,7 @@ public static class ErrorLog
 
     private static readonly object Gate = new();
 
-    public static string Folder => Path.Combine(FileSystem.AppDataDirectory, "Logs");
+    public static string Folder => Path.Combine(AppPaths.DataDirectory, "Logs");
 
     public static string FilePath => Path.Combine(Folder, "errors.log");
 

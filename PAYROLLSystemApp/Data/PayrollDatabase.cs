@@ -67,7 +67,7 @@ public sealed partial class PayrollDatabase
     private bool _initialised;
 
     public PayrollDatabase(IPasswordHasher passwordHasher)
-        : this(passwordHasher, Path.Combine(FileSystem.AppDataDirectory, DatabaseFileName))
+        : this(passwordHasher, Path.Combine(AppPaths.DataDirectory, DatabaseFileName))
     {
     }
 

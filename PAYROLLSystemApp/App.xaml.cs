@@ -35,7 +35,9 @@ namespace PAYROLLSystemApp
         {
             _window = new Window(_services.GetRequiredService<LoginPage>())
             {
-                Title = "Payroll Management System",
+                Title = Services.AppPaths.IsTestData
+                    ? $"Payroll Management System — TEST DATA ({Services.AppPaths.DataDirectory})"
+                    : "Payroll Management System",
                 Width = 1280,
                 Height = 800,
                 MinimumWidth = 900,

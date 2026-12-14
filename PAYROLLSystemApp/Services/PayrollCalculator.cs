@@ -126,6 +126,8 @@ public static class PayrollCalculator
             };
         }
 
+        CheckFrequency(employee, ctx, payslip, blockers);
+
         // ----------------------------------------------------------- time
 
         var sheet = input.Timesheet;
@@ -887,11 +889,47 @@ public static class PayrollCalculator
     /// every other earning — the engine computes the figure, not its
     /// treatment.</para>
     /// </summary>
+    /// <summary>
+    /// The run pays at the calendar's frequency whatever the employee's record
+    /// says. <see cref="PayrollSettings.FrequencyMismatch"/> decides whether a
+    /// difference is ignored, flagged on the payslip, or stops the calculation.
+    /// </summary>
+    private static void CheckFrequency(
+        Employee employee, PayrollContext ctx, Payslip payslip, List<string> blockers)
+    {
+        if (employee.PayFrequency == ctx.Run.Frequency)
+            return;
+
+        var own = EmployeeEnumNames.Display(employee.PayFrequency).ToLowerInvariant();
+        var calendar = EmployeeEnumNames.Display(ctx.Run.Frequency).ToLowerInvariant();
+
+        switch (ctx.Settings.FrequencyMismatch)
+        {
+            case FrequencyMismatchRule.FlagForReview:
+                payslip.IsFlaggedForReview = true;
+                payslip.ReviewNote =
+                    $"{employee.FullName} is set up as paid {own}, but this run pays {calendar}. " +
+                    "They were paid on the calendar; check that this is right.";
+                break;
+
+            case FrequencyMismatchRule.StopCalculation:
+                blockers.Add(
+                    $"{employee.FullName} is set up as paid {own}, but this run pays {calendar}. " +
+                    "Correct their pay frequency on Employees, or take them off this run.");
+                break;
+        }
+    }
+
     private static void AddServiceIncentiveLeave(
         EmployeePayrollInput input, PayrollContext ctx, Rates rates, TimeSummary time,
         List<PayslipLine> lines)
     {
         if (time.DaysWorked <= 0m)
+            return;
+
+        // Left out by the company's choice (monthly staff with their own
+        // vacation leave): their SIL stays as credits for final pay to convert.
+        if (!ctx.Settings.AccruesServiceIncentiveFor(input.Employee.PayType))
             return;
 
         var perDay = ctx.Settings.ServiceIncentivePerDay(rates.Daily);

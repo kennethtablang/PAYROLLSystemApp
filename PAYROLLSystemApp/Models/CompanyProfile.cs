@@ -208,6 +208,12 @@ public class PayrollSettings
     /// </summary>
     public decimal ServiceIncentiveLeaveDivisor { get; set; } = 365m;
 
+    /// <summary>Who the accrual above applies to. See <see cref="ServiceIncentiveScope"/>.</summary>
+    public ServiceIncentiveScope ServiceIncentiveLeaveFor { get; set; } = ServiceIncentiveScope.Everyone;
+
+    /// <summary>What to do when an employee's pay frequency differs from the calendar's.</summary>
+    public FrequencyMismatchRule FrequencyMismatch { get; set; } = FrequencyMismatchRule.PayOnCalendar;
+
     /// <summary>
     /// FR-085. The stock every report PDF is laid out for.
     ///
@@ -247,9 +253,18 @@ public class PayrollSettings
             ? 0m
             : PayrollRounding.Rate(dailyRate * ServiceIncentiveLeaveDays / ServiceIncentiveLeaveDivisor);
 
+    /// <summary>
+    /// Whether this employee has SIL accrued into their payslips. When false,
+    /// their SIL stays as leave credits and final pay converts what is unused.
+    /// </summary>
+    public bool AccruesServiceIncentiveFor(PayType payType) =>
+        AccrueServiceIncentiveLeave &&
+        !(ServiceIncentiveLeaveFor == ServiceIncentiveScope.ExceptMonthlyPaid && payType == PayType.Monthly);
+
     [Ignore]
     public string ServiceIncentiveDisplay => AccrueServiceIncentiveLeave
-        ? $"{ServiceIncentiveLeaveDays:0.##} day(s) ÷ {ServiceIncentiveLeaveDivisor:0.##}, accrued per day rendered"
+        ? $"{ServiceIncentiveLeaveDays:0.##} day(s) ÷ {ServiceIncentiveLeaveDivisor:0.##}, accrued per day rendered" +
+          (ServiceIncentiveLeaveFor == ServiceIncentiveScope.ExceptMonthlyPaid ? ", not for monthly staff" : "")
         : "Banked as leave credits, not accrued into payslips";
 
     [Ignore]

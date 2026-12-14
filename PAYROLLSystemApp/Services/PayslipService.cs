@@ -308,16 +308,7 @@ public sealed class PayslipService : IPayslipService
     /// and the application's own data directory otherwise — which is the case on
     /// Android and iOS, where an app cannot write wherever it likes.
     /// </summary>
-    public static string ExportFolder()
-    {
-        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-
-        var root = string.IsNullOrWhiteSpace(documents) || !Directory.Exists(documents)
-            ? FileSystem.AppDataDirectory
-            : documents;
-
-        return Path.Combine(root, "Payroll MS", "Payslips");
-    }
+    public static string ExportFolder() => AppPaths.DocumentsFolder("Payslips");
 
     // =====================================================================
 

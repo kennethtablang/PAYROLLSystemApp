@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Regression checks that run the app's own services against throwaway
+    databases. See README.md. Not part of PAYROLLSystemApp.slnx on purpose:
+    building or publishing the app never builds this.
+  -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+
+    <!-- The app's Debug build: test-data mode (AppPaths) only exists there. -->
+    <AppBin Condition="'$(AppBin)' == ''">$(MSBuildThisFileDirectory)..\..\PAYROLLSystemApp\bin\Debug\net10.0-windows10.0.19041.0\win-x64\</AppBin>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="PAYROLLSystemApp">
+      <HintPath>$(AppBin)PAYROLLSystemApp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
+    <PackageReference Include="SQLitePCLRaw.bundle_green" Version="2.1.11" />
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
+  </ItemGroup>
+
+  <!-- Where to load the app and its MAUI dependencies from at run time. -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>AppBin</_Parameter1>
+      <_Parameter2>$(AppBin)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <Target Name="RequireAppBuild" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(AppBin)PAYROLLSystemApp.dll')"
+           Text="Build the app in Debug first: dotnet build PAYROLLSystemApp\PAYROLLSystemApp.csproj -f net10.0-windows10.0.19041.0 -c Debug" />
+  </Target>
+
+  <!-- The app's module initializer needs the Windows App SDK runtime beside the exe. -->
+  <Target Name="CopyWindowsAppRuntime" AfterTargets="Build">
+    <ItemGroup>
+      <WindowsAppRuntime Include="$(AppBin)Microsoft.WindowsAppRuntime*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(WindowsAppRuntime)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

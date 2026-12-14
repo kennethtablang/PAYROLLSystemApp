@@ -50,11 +50,11 @@ public sealed partial class PayrollRunRow : ObservableObject
 
     public Color StatusColor => Run.Status switch
     {
-        PayrollRunStatus.Draft => Color.FromArgb("#6B7085"),
-        PayrollRunStatus.ForApproval => Color.FromArgb("#B45309"),
-        PayrollRunStatus.Approved => Color.FromArgb("#4338CA"),
-        PayrollRunStatus.Posted => Color.FromArgb("#15803D"),
-        _ => Color.FromArgb("#9AA0B2")
+        PayrollRunStatus.Draft => ThemeColor.Text("#6B7085"),
+        PayrollRunStatus.ForApproval => ThemeColor.Text("#B45309"),
+        PayrollRunStatus.Approved => ThemeColor.Text("#4338CA"),
+        PayrollRunStatus.Posted => ThemeColor.Text("#15803D"),
+        _ => ThemeColor.Text("#9AA0B2")
     };
 }
 
@@ -143,8 +143,8 @@ public sealed class AdjustmentRow
     public string Detail => $"{EmployeeName} · {Adjustment.TaxDisplay} · {Adjustment.Remark}";
 
     public Color AmountColor => Adjustment.IsEarning
-        ? Color.FromArgb("#15803D")
-        : Color.FromArgb("#B91C1C");
+        ? ThemeColor.Text("#15803D")
+        : ThemeColor.Text("#B91C1C");
 }
 
 /// <summary>A loan as the ledger list renders it.</summary>
@@ -849,6 +849,14 @@ public sealed partial class PayrollRunsViewModel : BaseViewModel
         }
 
         IsCreateOpen = false;
+
+        // Keying the sheet is always the next step for a run that pays time,
+        // so go there instead of leaving the officer to find Key timesheets.
+        if (result.Value is { RunType: PayrollRunType.Regular or PayrollRunType.FinalPay } run)
+        {
+            _navigator.NavigateTo(AppSection.Timesheets, run.Id);
+            return;
+        }
 
         await ReloadRunsAsync();
 

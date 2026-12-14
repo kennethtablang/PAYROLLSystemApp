@@ -83,4 +83,10 @@
 		<PackageReference Include="SQLitePCLRaw.lib.e_sqlite3.android" Version="2.1.13" />
 	</ItemGroup>
 
+	<!-- The regression checks in tests/PayrollChecks open a database at a path
+	     of their choosing through PayrollDatabase's internal constructor. -->
+	<ItemGroup>
+		<InternalsVisibleTo Include="PayrollChecks" />
+	</ItemGroup>
+
 </Project>

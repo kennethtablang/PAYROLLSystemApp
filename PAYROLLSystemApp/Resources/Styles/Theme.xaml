@@ -86,6 +86,13 @@
     <Color x:Key="DangerSoftLight">#FDECEC</Color>
     <Color x:Key="DangerSoftDark">#3A1A1A</Color>
 
+    <!-- The semantic colours as text on the dark surfaces. Success, Warning and
+         Danger measure 2.6-3.4:1 there, under the 4.5:1 small text needs; these
+         measure 6-11:1. Text uses the AppThemeBinding pair, never the base alone. -->
+    <Color x:Key="SuccessTextDark">#4ADE80</Color>
+    <Color x:Key="WarningTextDark">#F5C77E</Color>
+    <Color x:Key="DangerTextDark">#F87171</Color>
+
     <Color x:Key="Scrim">#8C0F1020</Color>
 
     <!-- ============================ METRICS ============================ -->
@@ -160,7 +167,7 @@
     <!-- Takes no room until there is an error, so a form row does not carry an empty line. -->
     <Style TargetType="Label" x:Key="ErrorText">
         <Setter Property="FontSize" Value="{markup:Font 11.5}" />
-        <Setter Property="TextColor" Value="{StaticResource Danger}" />
+        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerTextDark}}" />
         <Style.Triggers>
             <Trigger TargetType="Label" Property="Text" Value="">
                 <Setter Property="IsVisible" Value="False" />

@@ -88,7 +88,7 @@ public sealed class AttendanceRow
     /// <c>TextColor</c> leans on a runtime type conversion that fails quietly
     /// and leaves the label the default colour.
     /// </summary>
-    public Color StatusColor => Color.FromArgb(IsDraft
+    public Color StatusColor => ThemeColor.Text(IsDraft
         ? "#9AA0B2"
         : Record.Status switch
         {
@@ -148,7 +148,7 @@ public sealed class HolidayRow
 
     public string ActionText => Holiday.IsActive ? "Retire" : "Restore";
 
-    public Color TypeColor => Color.FromArgb(Holiday.Type switch
+    public Color TypeColor => ThemeColor.Text(Holiday.Type switch
     {
         HolidayType.Regular => "#B91C1C",
         HolidayType.SpecialNonWorking => "#B45309",

@@ -71,9 +71,9 @@ public sealed class PayPeriodRow
 
     public Color StatusColor => Period.Status switch
     {
-        PayPeriodStatus.Open => Color.FromArgb("#15803D"),
-        PayPeriodStatus.Locked => Color.FromArgb("#B45309"),
-        _ => Color.FromArgb("#6B7085")
+        PayPeriodStatus.Open => ThemeColor.Text("#15803D"),
+        PayPeriodStatus.Locked => ThemeColor.Text("#B45309"),
+        _ => ThemeColor.Text("#6B7085")
     };
 }
 
@@ -190,8 +190,8 @@ public sealed class PremiumRateRow
         : $"{Rate.ConditionDisplay} · {Rate.EffectiveDisplay}";
 
     public Color MultiplierColor => IsSuperseded
-        ? Color.FromArgb("#9AA0B2")
-        : Color.FromArgb("#4338CA");
+        ? ThemeColor.Text("#9AA0B2")
+        : ThemeColor.Text("#4338CA");
 }
 
 /// <summary>One SSS bracket as the schedule renders it.</summary>
@@ -289,6 +289,8 @@ public sealed partial class PayrollSetupViewModel : BaseViewModel
         MethodOptions = EnumOption.From<ComputationMethod>(PayrollEnumNames.Display);
         FrequencyOptions = EnumOption.From<PayFrequency>(EmployeeEnumNames.Display);
         ContributionOptions = EnumOption.From<ContributionSchedule>(PayrollEnumNames.Display);
+        FrequencyMismatchOptions = EnumOption.From<FrequencyMismatchRule>(PayrollEnumNames.Display);
+        SilScopeOptions = EnumOption.From<ServiceIncentiveScope>(PayrollEnumNames.Display);
 
         CalendarSummary = string.Empty;
         EarningSummary = string.Empty;
@@ -354,6 +356,10 @@ public sealed partial class PayrollSetupViewModel : BaseViewModel
     public IReadOnlyList<EnumOption> FrequencyOptions { get; }
 
     public IReadOnlyList<EnumOption> ContributionOptions { get; }
+
+    public IReadOnlyList<EnumOption> FrequencyMismatchOptions { get; }
+
+    public IReadOnlyList<EnumOption> SilScopeOptions { get; }
 
     /// <summary>
     /// The tax tables on offer: one per frequency the BIR publishes, plus the
@@ -1781,6 +1787,8 @@ public sealed partial class PayrollSetupViewModel : BaseViewModel
         SettingsAccrueSil = settings.AccrueServiceIncentiveLeave;
         SettingsSilDays = settings.ServiceIncentiveLeaveDays.ToString("0.##");
         SettingsSilDivisor = settings.ServiceIncentiveLeaveDivisor.ToString("0.##");
+        SettingsSilScope = SilScopeOptions.FirstOrDefault(o => o.Value == (int)settings.ServiceIncentiveLeaveFor);
+        SettingsFrequencyMismatch = FrequencyMismatchOptions.FirstOrDefault(o => o.Value == (int)settings.FrequencyMismatch);
 
         var missing = profile.MissingForPayslip;
 
@@ -1813,6 +1821,8 @@ public sealed partial class PayrollSetupViewModel : BaseViewModel
         SettingsAnnualiseTax = true;
         SettingsPayUnworkedHoliday = true;
         SettingsFlagNegativeNet = true;
+        SettingsSilScope = SilScopeOptions.FirstOrDefault();
+        SettingsFrequencyMismatch = FrequencyMismatchOptions.FirstOrDefault();
     }
 
     [ObservableProperty]
@@ -1899,6 +1909,14 @@ public sealed partial class PayrollSetupViewModel : BaseViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SilPreview))]
     public partial string SettingsSilDivisor { get; set; } = "365";
+
+    /// <summary>Who the accrual applies to: everyone, or not monthly-paid staff.</summary>
+    [ObservableProperty]
+    public partial EnumOption? SettingsSilScope { get; set; }
+
+    /// <summary>What happens when an employee's own pay frequency differs from the calendar's.</summary>
+    [ObservableProperty]
+    public partial EnumOption? SettingsFrequencyMismatch { get; set; }
 
     /// <summary>
     /// What the accrual actually pays, at the rate on the client's own sheet.
@@ -2044,7 +2062,9 @@ public sealed partial class PayrollSetupViewModel : BaseViewModel
             FlagNegativeNetPay = SettingsFlagNegativeNet,
             AccrueServiceIncentiveLeave = SettingsAccrueSil,
             ServiceIncentiveLeaveDays = silDays,
-            ServiceIncentiveLeaveDivisor = silDivisor
+            ServiceIncentiveLeaveDivisor = silDivisor,
+            ServiceIncentiveLeaveFor = SettingsSilScope?.As<ServiceIncentiveScope>() ?? ServiceIncentiveScope.Everyone,
+            FrequencyMismatch = SettingsFrequencyMismatch?.As<FrequencyMismatchRule>() ?? FrequencyMismatchRule.PayOnCalendar
         };
 
         var result = await _config.SaveSettingsAsync(settings, performedBy);

@@ -897,7 +897,9 @@ public sealed class PayrollConfigService : IPayrollConfigService
         await _audit.WriteAsync(
             AuditActions.PayrollSettingsUpdated, nameof(PayrollSettings), settings.Id, true,
             $"Payroll settings updated: {settings.FrequencyDisplay}, factor {settings.WorkingDaysFactor:0.##}, " +
-            $"{settings.StandardHoursPerDay:0.##} h/day, contributions {settings.ContributionDisplay.ToLowerInvariant()}." +
+            $"{settings.StandardHoursPerDay:0.##} h/day, contributions {settings.ContributionDisplay.ToLowerInvariant()}, " +
+            $"SIL {settings.ServiceIncentiveDisplay.ToLowerInvariant()}, " +
+            $"employee frequency differs: {PayrollEnumNames.Display(settings.FrequencyMismatch).ToLowerInvariant()}." +
             factorNote,
             performedBy.Username, performedBy.Id).ConfigureAwait(false);
 

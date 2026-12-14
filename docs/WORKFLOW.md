@@ -65,7 +65,9 @@ mid-cut-off means the figures were computed by two versions.
 2. For anything touching pay: run one full cut-off (timesheets → calculate →
    approve → post → payslip → payroll summary). Compare it with the worked
    example from step 1.
-3. Run the regression harness if you have it (see "Known gaps" below).
+3. Run the regression checks: `dotnet run --project tests\PayrollChecks`
+   after a Debug build. It must end with `0 failed`. To try a change on the
+   screens without the real data, see `tests/README.md` (test-data mode).
 
 ## 5. Release
 
@@ -168,11 +170,11 @@ clients.
 
 ## Known gaps
 
-- **The regression harness is not in the repository.** The 341-check
-  end-to-end harness from 2026-09-22 was built in a temporary folder, and only
-  its compiled output remains. Rebuilding it as `tests/` in this repo should
-  be the next piece of work. Without it, every release depends on manual
-  testing.
+- **The regression checks are still small.** `tests/PayrollChecks` covers
+  transactions, one full run with a loan, SQL backups, sign-in recovery and
+  the policy choices (74 checks). The 341-check harness from 2026-09-22 (leave, holidays,
+  statutory tables, adjustment and final-pay runs) was lost with its temporary
+  folder; its areas should be added back here as they are next touched.
 - **Git LFS quota.** Each installer (~100 MB) committed through LFS counts
   against GitHub's free LFS storage and bandwidth (about 1 GB each). Now that
   installers are attached to GitHub Releases, which have no such quota,

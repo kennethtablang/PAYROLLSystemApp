@@ -705,7 +705,7 @@ public sealed class AttendanceService : IAttendanceService
                 if (!employee.IsPayableOver(date, date))
                     continue;
 
-                if (lockedPeriods.Any(p => Covers(p, employee.PayFrequency, date)))
+                if (lockedPeriods.Any(p => Covers(p, date)))
                 {
                     frozen++;
                     continue;
@@ -765,7 +765,7 @@ public sealed class AttendanceService : IAttendanceService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        return locked.FirstOrDefault(p => Covers(p, employee.PayFrequency, day));
+        return locked.FirstOrDefault(p => Covers(p, day));
     }
 
     private static async Task<PayPeriod?> LockedPeriodCoveringAsync(
@@ -781,8 +781,10 @@ public sealed class AttendanceService : IAttendanceService
             : await LockedPeriodCoveringAsync(connection, employee, date).ConfigureAwait(false);
     }
 
-    private static bool Covers(PayPeriod period, PayFrequency frequency, DateTime date) =>
-        period.Frequency == frequency &&
+    // Not matched on frequency: a run pays everyone at the calendar's frequency,
+    // so a locked period freezes everyone's days in its cut-off, including
+    // someone whose own record says a different frequency.
+    private static bool Covers(PayPeriod period, DateTime date) =>
         period.CutOffStart.Date <= date.Date &&
         period.CutOffEnd.Date >= date.Date;
 

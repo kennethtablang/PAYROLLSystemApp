@@ -17,6 +17,59 @@ Format for a new version (newest at the top, heading must be `## <version>`):
 - ...
 ```
 
+## 1.7
+
+### Fixed
+- **A damaged database no longer locks everyone out.** If the payroll data on
+  this PC cannot be opened, the sign-in screen now says so and lists the
+  backups, newest first, so one can be restored without signing in. The damaged
+  file is kept in `Documents\Payroll MS\Damaged`, not deleted. A backup on a USB
+  drive or from another PC can be chosen too.
+- **Status colours are readable in dark mode.** Green, amber and red text
+  (Open, Posted, Pending, error and success messages, leave balances) and the
+  indigo "Approved" were the light-mode shades, too dark to read on the dark
+  background. Dark mode now uses lighter versions. Light mode is unchanged.
+  Rows already on screen pick up a theme change the next time their list loads.
+- **Locking a pay period now freezes everyone's attendance in it.** Before,
+  an employee whose own pay frequency differed from the calendar's could still
+  have days changed inside a locked cut-off.
+
+### Added
+- **Three payroll policies are now choices, not fixed rules.** Each one starts
+  on what the system already did, so nothing changes until someone picks
+  differently.
+  - **Payroll Setup → Company & rules → "If an employee's own pay frequency is
+    different":** pay them on the calendar with no warning (as before), pay
+    them and flag the payslip for review, or don't pay them until it is
+    corrected.
+  - **Payroll Setup → Company & rules → "Who accrues it"** (5Days Inc.):
+    everyone (as before), or daily- and hourly-paid only. Monthly staff left
+    out keep their service incentive leave as credits, and final pay converts
+    what is unused.
+  - **Leave → Leave types → "Prorate for someone hired during the year":**
+    per leave type. On, someone hired in September gets 4 of 12 months'
+    credits; off (as before), the full year's.
+
+### Changed
+- **Fewer clicks from new run to posted payslips.**
+  - **New run** goes straight to that run's timesheet after **Create**.
+  - **Save & calculate** on Timesheets saves the sheet and recalculates the run
+    there, showing gross, net and anything flagged. No trip back to Payroll Runs
+    to press Calculate.
+  - **Submit for approval** is now on the Timesheets screen too. It saves
+    anything unsaved first.
+  - On Approvals, **Approve & post** does both with one confirmation. Whoever
+    submitted a run still cannot approve it.
+  - Posting opens the whole run's payslips as a PDF for printing straight away.
+- **Every backup now also has a SQL copy.** Beside each `.db3` backup there is
+  now a `.sql` file: the same data as plain text that any SQLite tool can read.
+  If a backup file is ever damaged, Restore rebuilds the database from its SQL
+  copy instead.
+- **Regression checks are back in the repository.** `tests/PayrollChecks`
+  runs a payroll from creation to posting, plus transactions, SQL backups,
+  sign-in recovery and the three policy choices, all on throwaway data
+  (74 checks). See `tests/README.md`.
+
 ## 1.6
 
 ### Fixed

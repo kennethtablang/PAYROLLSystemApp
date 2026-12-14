@@ -80,7 +80,7 @@
                 <!-- Inline result banner (NFR-023) -->
                 <Label Grid.Row="1"
                        FontSize="{markup:Font 12}"
-                       TextColor="{StaticResource Success}"
+                       TextColor="{AppThemeBinding Light={StaticResource Success}, Dark={StaticResource SuccessTextDark}}"
                        Text="{Binding StatusMessage}"
                        IsVisible="{Binding HasStatus}" />
 
@@ -153,7 +153,7 @@
                                                                Text="{Binding NetDisplay}" />
                                                         <Label FontSize="{markup:Font 10.5}"
                                                                HorizontalTextAlignment="End"
-                                                               TextColor="{StaticResource Warning}"
+                                                               TextColor="{AppThemeBinding Light={StaticResource Warning}, Dark={StaticResource WarningTextDark}}"
                                                                IsVisible="{Binding HasExceptions}"
                                                                Text="{Binding ExceptionDisplay}" />
                                                     </VerticalStackLayout>
@@ -247,7 +247,7 @@
                                         IsVisible="{Binding HasBlockers}"
                                         BackgroundColor="{AppThemeBinding Light={StaticResource WarningSoftLight}, Dark={StaticResource WarningSoftDark}}">
                                     <Label FontSize="{markup:Font 11.5}"
-                                           TextColor="{StaticResource Warning}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Warning}, Dark={StaticResource WarningTextDark}}"
                                            Text="{Binding BlockerText}" />
                                 </Border>
 
@@ -327,7 +327,7 @@
                                                            Text="{Binding TimeDisplay}" />
                                                     <Label FontSize="{markup:Font 10.5}"
                                                            LineBreakMode="TailTruncation"
-                                                           TextColor="{StaticResource Warning}"
+                                                           TextColor="{AppThemeBinding Light={StaticResource Warning}, Dark={StaticResource WarningTextDark}}"
                                                            IsVisible="{Binding IsFlagged}"
                                                            Text="{Binding ReviewNote}" />
                                                 </VerticalStackLayout>
@@ -343,7 +343,7 @@
                                                        Text="{Binding NetDisplay}">
                                                 <Label.Triggers>
                                                     <DataTrigger TargetType="Label" Binding="{Binding IsNegative}" Value="True">
-                                                        <Setter Property="TextColor" Value="{StaticResource Danger}" />
+                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource Danger}, Dark={StaticResource DangerTextDark}}" />
                                                     </DataTrigger>
                                                 </Label.Triggers>
                                                 </Label>
@@ -672,7 +672,7 @@
                             IsVisible="{Binding HasPayslipNote}"
                             BackgroundColor="{AppThemeBinding Light={StaticResource WarningSoftLight}, Dark={StaticResource WarningSoftDark}}">
                         <Label FontSize="{markup:Font 11.5}"
-                               TextColor="{StaticResource Warning}"
+                               TextColor="{AppThemeBinding Light={StaticResource Warning}, Dark={StaticResource WarningTextDark}}"
                                Text="{Binding PayslipNote}" />
                     </Border>
 

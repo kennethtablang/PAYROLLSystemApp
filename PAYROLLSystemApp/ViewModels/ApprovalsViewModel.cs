@@ -238,14 +238,19 @@ public sealed partial class ApprovalsViewModel : BaseViewModel
 
         var run = SelectedRun.Run;
 
+        // Approving and posting used to be two buttons and two confirmations
+        // with nothing to decide in between. One decision now does both; the
+        // rule that the submitter cannot approve is unchanged (CanApprove).
         _confirmTarget = ConfirmTarget.Approve;
-        ConfirmTitle = $"Approve {run.ReferenceNumber}";
+        ConfirmTitle = $"Approve and post {run.ReferenceNumber}";
         ConfirmMessage =
             $"{run.HeadcountDisplay}, gross {run.GrossDisplay}, net {run.NetDisplay}.\n\n" +
-            "Approving freezes the figures: the run can no longer be recalculated or adjusted. " +
-            "It still has to be posted before anything reaches the employees' records.";
-        ConfirmAction = "Approve";
-        IsConfirmDestructive = false;
+            "The figures are frozen, every attendance day inside the cut-off is locked, the loan " +
+            "balances the run collected against go down, and the pay period closes. The payslips " +
+            "are then opened for printing.\n\n" +
+            "There is no way back. A posted run is corrected with an adjustment run, never by editing it.";
+        ConfirmAction = "Approve & post";
+        IsConfirmDestructive = true;
         NeedsReason = false;
         ConfirmReason = string.Empty;
         IsConfirmOpen = true;
@@ -381,11 +386,13 @@ public sealed partial class ApprovalsViewModel : BaseViewModel
         if (performedBy is null || SelectedRun is null)
             return;
 
+        var runId = SelectedRun.Id;
+
         var result = _confirmTarget switch
         {
-            ConfirmTarget.Approve => await _runs.ApproveAsync(SelectedRun.Id, performedBy),
-            ConfirmTarget.Return => await _runs.ReturnToDraftAsync(SelectedRun.Id, ConfirmReason, performedBy),
-            _ => await _runs.PostAsync(SelectedRun.Id, performedBy)
+            ConfirmTarget.Approve => await _runs.ApproveAsync(runId, performedBy),
+            ConfirmTarget.Return => await _runs.ReturnToDraftAsync(runId, ConfirmReason, performedBy),
+            _ => await _runs.PostAsync(runId, performedBy)
         };
 
         if (!result.Succeeded)
@@ -394,14 +401,37 @@ public sealed partial class ApprovalsViewModel : BaseViewModel
             return;
         }
 
+        var posts = _confirmTarget is ConfirmTarget.Approve or ConfirmTarget.Post;
+
+        if (_confirmTarget == ConfirmTarget.Approve)
+        {
+            var posted = await _runs.PostAsync(runId, performedBy);
+
+            if (!posted.Succeeded)
+            {
+                // Approved stands; the run waits on this screen with Post.
+                IsConfirmOpen = false;
+                PostedRunId = null;
+                await ReloadAsync();
+                ShowError($"{result.Message} It could not be posted: {posted.Message} Press Post to try again.");
+                return;
+            }
+
+            result = posted;
+        }
+
         IsConfirmOpen = false;
 
         // A posted run leaves the queue, and with it the only place its next
         // steps were visible. They are offered here instead.
-        PostedRunId = _confirmTarget == ConfirmTarget.Post ? result.Value?.Id : null;
+        PostedRunId = posts ? result.Value?.Id ?? runId : null;
 
         await ReloadAsync();
         ShowStatus(result.Message);
+
+        // Printing the payslips is what always comes next, so it is done now.
+        if (posts)
+            await ExportPayslipsAsync(PostedRunId!.Value, result.Message);
     });
 
     // =================================================== after posting
@@ -416,19 +446,27 @@ public sealed partial class ApprovalsViewModel : BaseViewModel
     [RelayCommand]
     private Task ExportPostedPayslipsAsync() => RunAsync(async () =>
     {
+        if (PostedRunId is { } runId)
+            await ExportPayslipsAsync(runId, string.Empty);
+    });
+
+    /// <summary>Not wrapped in RunAsync, so posting can call it from inside its own command.</summary>
+    private async Task ExportPayslipsAsync(int runId, string lead)
+    {
         var user = Session.CurrentUser;
-        if (user is null || PostedRunId is not { } runId)
+        if (user is null)
             return;
 
+        var prefix = lead.Length > 0 ? lead + " " : string.Empty;
         var result = await _payslips.ExportRunAsync(runId, user);
 
         if (!result.Succeeded)
         {
-            ShowError(result.Message);
+            ShowError(prefix + "The payslips could not be exported: " + result.Message);
             return;
         }
 
-        ShowStatus(result.Message);
+        ShowStatus(prefix + result.Message);
 
         if (!_preferences.OpenAfterExport)
             return;
@@ -441,7 +479,7 @@ public sealed partial class ApprovalsViewModel : BaseViewModel
         {
             // No PDF viewer registered; the status line already says where the file is.
         }
-    });
+    }
 
     [RelayCommand]
     private void GoToBackup() => _navigator.NavigateTo(AppSection.DataManagement);

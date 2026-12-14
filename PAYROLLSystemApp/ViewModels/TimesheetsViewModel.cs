@@ -417,6 +417,7 @@ public sealed partial class TimesheetsViewModel : BaseViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoRuns))]
+    [NotifyCanExecuteChangedFor(nameof(SubmitCommand))]
     public partial RunOption? SelectedRun { get; set; }
 
     public bool HasNoRuns => Runs.Count == 0;
@@ -508,44 +509,47 @@ public sealed partial class TimesheetsViewModel : BaseViewModel
 
         IsDenied = false;
 
-        await RunAsync(async () =>
+        await RunAsync(ReloadRunsAsync);
+    }
+
+    /// <summary>The draft runs and the chosen run's sheets. Not wrapped in RunAsync, so a command can call it.</summary>
+    private async Task ReloadRunsAsync()
+    {
+        // Only a draft run can be keyed. Once a run is submitted, the figures
+        // an approver is looking at must not move underneath them.
+        var runs = await _runs.GetRunsAsync(new PayrollRunQuery(Status: PayrollRunStatus.Draft));
+
+        Runs.Clear();
+
+        // A 13th month or adjustment run prices no time, so a sheet keyed
+        // against one would be silently ignored.
+        foreach (var run in runs
+                     .Where(r => r.RunType is PayrollRunType.Regular or PayrollRunType.FinalPay)
+                     .OrderByDescending(r => r.CutOffStart).ThenByDescending(r => r.Id))
+            Runs.Add(new RunOption(run));
+
+        OnPropertyChanged(nameof(HasNoRuns));
+
+        Summary = Runs.Count switch
         {
-            // Only a draft run can be keyed. Once a run is submitted, the figures
-            // an approver is looking at must not move underneath them.
-            var runs = await _runs.GetRunsAsync(new PayrollRunQuery(Status: PayrollRunStatus.Draft));
+            0 => "No draft payroll run is open. Create one on Payroll Runs, then key its sheets here.",
+            1 => "1 draft run open.",
+            _ => $"{Runs.Count} draft runs open."
+        };
 
-            Runs.Clear();
+        // Opened from a run on Payroll Runs: that run, not the newest one.
+        var requested = _navigator.TakeRecordFor(AppSection.Timesheets);
 
-            // A 13th month or adjustment run prices no time, so a sheet keyed
-            // against one would be silently ignored.
-            foreach (var run in runs
-                         .Where(r => r.RunType is PayrollRunType.Regular or PayrollRunType.FinalPay)
-                         .OrderByDescending(r => r.CutOffStart).ThenByDescending(r => r.Id))
-                Runs.Add(new RunOption(run));
+        _revertingRun = true;
+        SelectedRun = Runs.FirstOrDefault(r => r.Id == requested) ?? Runs.FirstOrDefault();
+        _revertingRun = false;
 
-            OnPropertyChanged(nameof(HasNoRuns));
+        // Loaded here rather than by the selection handler: that handler
+        // goes through RunAsync, which does nothing while this load is busy.
+        await LoadSheetsAsync();
 
-            Summary = Runs.Count switch
-            {
-                0 => "No draft payroll run is open. Create one on Payroll Runs, then key its sheets here.",
-                1 => "1 draft run open.",
-                _ => $"{Runs.Count} draft runs open."
-            };
-
-            // Opened from a run on Payroll Runs: that run, not the newest one.
-            var requested = _navigator.TakeRecordFor(AppSection.Timesheets);
-
-            _revertingRun = true;
-            SelectedRun = Runs.FirstOrDefault(r => r.Id == requested) ?? Runs.FirstOrDefault();
-            _revertingRun = false;
-
-            // Loaded here rather than by the selection handler: that handler
-            // goes through RunAsync, which does nothing while this load is busy.
-            await LoadSheetsAsync();
-
-            if (SelectedRun is null)
-                SheetSubtitle = "Choose a payroll run to key its sheets.";
-        });
+        if (SelectedRun is null)
+            SheetSubtitle = "Choose a payroll run to key its sheets.";
     }
 
     private async Task LoadSheetsAsync()
@@ -557,6 +561,7 @@ public sealed partial class TimesheetsViewModel : BaseViewModel
         if (SelectedRun is null)
         {
             HasBands = false;
+            SheetTitle = "Timesheet";
             return;
         }
 
@@ -625,8 +630,70 @@ public sealed partial class TimesheetsViewModel : BaseViewModel
     [RelayCommand(CanExecute = nameof(CanSave))]
     private Task SaveAsync() => RunAsync(async () =>
     {
-        if (await SaveChangesAsync())
+        if (!await SaveChangesAsync())
+            return;
+
+        await LoadSheetsAsync();
+
+        // Saving used to be followed by a trip back to Payroll Runs to press
+        // Calculate. The run is recalculated here instead, so the keyer sees
+        // what the sheet comes to and anything flagged, on the sheet itself.
+        await CalculateSelectedRunAsync(saved: true);
+    });
+
+    /// <summary>Recalculates the run on the picker and reports it in the status line.</summary>
+    private async Task CalculateSelectedRunAsync(bool saved)
+    {
+        var performedBy = Session.CurrentUser;
+        if (performedBy is null || SelectedRun is null)
+            return;
+
+        var lead = saved ? "Saved. " : string.Empty;
+        var result = await _runs.CalculateAsync(SelectedRun.Id, performedBy);
+
+        if (!result.Succeeded || result.HasBlockers)
+        {
+            ShowError(lead + result.Message +
+                      (result.HasBlockers ? " " + string.Join("  ", result.Blockers) : string.Empty));
+            return;
+        }
+
+        ShowStatus(lead + result.Message + " Submit for approval when the sheet is complete.");
+    }
+
+    private bool CanSubmit() => SelectedRun is not null;
+
+    /// <summary>
+    /// Sends the run to the approver from the sheet, without going back to
+    /// Payroll Runs. Unsaved figures are saved first: pressing Submit means
+    /// "these are the figures". The service recalculates before submitting,
+    /// and refuses if any payslip is flagged, so nothing unchecked goes through.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSubmit))]
+    private Task SubmitAsync() => RunAsync(async () =>
+    {
+        var performedBy = Session.CurrentUser;
+        if (performedBy is null || SelectedRun is null)
+            return;
+
+        if (HasChanges && !await SaveChangesAsync())
+            return;
+
+        ClearMessages();
+
+        var reference = SelectedRun.Run.ReferenceNumber;
+        var result = await _runs.SubmitForApprovalAsync(SelectedRun.Id, performedBy);
+
+        if (!result.Succeeded)
+        {
             await LoadSheetsAsync();
+            ShowError(result.Message);
+            return;
+        }
+
+        // A submitted run is no longer a draft, so it leaves this screen's list.
+        await ReloadRunsAsync();
+        ShowStatus($"{reference} sent for approval. An administrator approves and posts it on Approvals.");
     });
 
     /// <summary>

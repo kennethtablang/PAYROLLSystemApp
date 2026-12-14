@@ -111,6 +111,49 @@ public enum ContributionSchedule
 }
 
 /// <summary>
+/// What happens when an employee's own pay frequency differs from the pay
+/// calendar's.
+///
+/// <para>There is one pay calendar, and a run always pays at its frequency:
+/// that is what picks the withholding table and spreads the monthly
+/// contributions. The employee's own frequency is a record of what was agreed.
+/// This decides whether a difference between the two is ignored, pointed out,
+/// or treated as a mistake to be fixed before anyone is paid.</para>
+///
+/// <para>Zero is the behaviour before the choice existed, so a database saved
+/// without it keeps paying the way it did.</para>
+/// </summary>
+public enum FrequencyMismatchRule
+{
+    /// <summary>Pay at the calendar's frequency and say nothing.</summary>
+    PayOnCalendar = 0,
+
+    /// <summary>Pay at the calendar's frequency, and flag the payslip for review.</summary>
+    FlagForReview = 1,
+
+    /// <summary>Do not calculate that employee until one of the two is corrected.</summary>
+    StopCalculation = 2
+}
+
+/// <summary>
+/// Who has Service Incentive Leave accrued into their payslips (5Days Inc.).
+///
+/// <para>Art. 95 excuses employees who already enjoy five days of paid
+/// vacation leave, which is often true of monthly-paid office staff and not of
+/// daily-paid guards. Whether it is true here is the company's call, so it is a
+/// choice. Anyone left out keeps their SIL as leave credits, converted to cash
+/// on separation.</para>
+/// </summary>
+public enum ServiceIncentiveScope
+{
+    /// <summary>Everyone with days rendered. The behaviour before the choice existed.</summary>
+    Everyone = 0,
+
+    /// <summary>Daily- and hourly-paid employees only; monthly-paid staff bank the credits instead.</summary>
+    ExceptMonthlyPaid = 1
+}
+
+/// <summary>
 /// Display names for the payroll configuration enumerations, in one place so
 /// the setup screens, the payslip and a later report cannot word the same value
 /// differently (NFR-024).
@@ -168,6 +211,21 @@ public static class PayrollEnumNames
         ContributionSchedule.LastPayrollOfMonth => "Whole, on the last run of the month",
         ContributionSchedule.SplitEvenly => "Split evenly across the month",
         ContributionSchedule.FirstPayrollOfMonth => "Whole, on the first run of the month",
+        _ => value.ToString()
+    };
+
+    public static string Display(FrequencyMismatchRule value) => value switch
+    {
+        FrequencyMismatchRule.PayOnCalendar => "Pay them on the calendar, no warning",
+        FrequencyMismatchRule.FlagForReview => "Pay them on the calendar, and flag the payslip",
+        FrequencyMismatchRule.StopCalculation => "Don't pay them until it is corrected",
+        _ => value.ToString()
+    };
+
+    public static string Display(ServiceIncentiveScope value) => value switch
+    {
+        ServiceIncentiveScope.Everyone => "Everyone",
+        ServiceIncentiveScope.ExceptMonthlyPaid => "Daily- and hourly-paid only, not monthly staff",
         _ => value.ToString()
     };
 

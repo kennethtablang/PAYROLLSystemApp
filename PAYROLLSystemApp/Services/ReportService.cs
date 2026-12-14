@@ -630,14 +630,5 @@ public sealed class ReportService : IReportService
     /// Where exports go: the user's Documents folder where the platform has one,
     /// and the application's own data directory otherwise.
     /// </summary>
-    public static string ExportFolder()
-    {
-        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-
-        var root = string.IsNullOrWhiteSpace(documents) || !Directory.Exists(documents)
-            ? FileSystem.AppDataDirectory
-            : documents;
-
-        return Path.Combine(root, "Payroll MS", "Reports");
-    }
+    public static string ExportFolder() => AppPaths.DocumentsFolder("Reports");
 }

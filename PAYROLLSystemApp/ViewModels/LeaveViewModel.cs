@@ -49,7 +49,7 @@ public sealed class LeaveRequestRow
 
     public bool IsCancellable => Request.IsCancellable;
 
-    public Color StatusColor => Color.FromArgb(Request.Status switch
+    public Color StatusColor => ThemeColor.Text(Request.Status switch
     {
         LeaveRequestStatus.Approved => "#15803D",
         LeaveRequestStatus.Pending => "#B45309",
@@ -101,7 +101,7 @@ public sealed class LeaveBalanceRow
         ? Entitlement.Balance.Breakdown
         : "Unpaid — draws on no credits";
 
-    public Color RemainingColor => Color.FromArgb(
+    public Color RemainingColor => ThemeColor.Text(
         !Entitlement.Type.IsPaid ? "#6B7085"
         : Entitlement.Balance.Remaining <= 0m ? "#B91C1C"
         : Entitlement.Balance.Remaining < 1m ? "#B45309"
@@ -129,7 +129,7 @@ public sealed class LeaveTypeRow
 
     public string ActionText => Type.IsActive ? "Retire" : "Restore";
 
-    public Color PayColor => Color.FromArgb(Type.IsPaid ? "#15803D" : "#6B7085");
+    public Color PayColor => ThemeColor.Text(Type.IsPaid ? "#15803D" : "#6B7085");
 
     public string Detail
     {
@@ -528,7 +528,15 @@ public sealed partial class LeaveViewModel : BaseViewModel
     public partial bool TypeIsPaid { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanProrateType))]
     public partial bool TypeAccruesMonthly { get; set; }
+
+    /// <summary>For an upfront grant: someone hired mid-year gets the share for the months left.</summary>
+    [ObservableProperty]
+    public partial bool TypeProratesInHiringYear { get; set; }
+
+    /// <summary>Proration only means something for an upfront grant; a monthly accrual prorates by itself.</summary>
+    public bool CanProrateType => !TypeAccruesMonthly;
 
     [ObservableProperty]
     public partial bool TypeIsConvertible { get; set; }
@@ -1164,6 +1172,7 @@ public sealed partial class LeaveViewModel : BaseViewModel
         TypeCredits = row.Type.DefaultAnnualCredits.ToString("0.##", CultureInfo.CurrentCulture);
         TypeIsPaid = row.Type.IsPaid;
         TypeAccruesMonthly = row.Type.AccruesMonthly;
+        TypeProratesInHiringYear = row.Type.ProratesInHiringYear;
         TypeIsConvertible = row.Type.IsConvertibleToCash;
         TypeAppliesTo = Applicabilities.FirstOrDefault(a => a.Value == row.Type.AppliesTo)
                         ?? Applicabilities[0];
@@ -1204,6 +1213,7 @@ public sealed partial class LeaveViewModel : BaseViewModel
             DefaultAnnualCredits = credits,
             IsPaid = TypeIsPaid,
             AccruesMonthly = TypeAccruesMonthly,
+            ProratesInHiringYear = !TypeAccruesMonthly && TypeProratesInHiringYear,
             IsConvertibleToCash = TypeIsConvertible,
             AppliesTo = TypeAppliesTo?.Value ?? LeaveApplicability.Everyone
         };
@@ -1308,6 +1318,7 @@ public sealed partial class LeaveViewModel : BaseViewModel
         TypeCredits = "0";
         TypeIsPaid = true;
         TypeAccruesMonthly = false;
+        TypeProratesInHiringYear = false;
         TypeIsConvertible = false;
         TypeAppliesTo = Applicabilities.Count > 0 ? Applicabilities[0] : null;
         ErrTypeCode = string.Empty;

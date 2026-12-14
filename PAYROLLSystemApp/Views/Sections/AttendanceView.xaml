@@ -74,7 +74,7 @@
                 <!-- Inline result banner (NFR-023) -->
                 <Label Grid.Row="1"
                        FontSize="{markup:Font 12}"
-                       TextColor="{StaticResource Success}"
+                       TextColor="{AppThemeBinding Light={StaticResource Success}, Dark={StaticResource SuccessTextDark}}"
                        Text="{Binding StatusMessage}"
                        IsVisible="{Binding HasStatus}" />
 
@@ -338,7 +338,7 @@
                                 <VerticalStackLayout Spacing="1">
                                     <Label Style="{StaticResource TableHeader}" Text="LATE" />
                                     <Label FontSize="{markup:Font 17}" FontAttributes="Bold"
-                                           TextColor="{StaticResource Warning}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Warning}, Dark={StaticResource WarningTextDark}}"
                                            Text="{Binding Summary.LateDisplay}" />
                                 </VerticalStackLayout>
                             </Border>
@@ -347,7 +347,7 @@
                                 <VerticalStackLayout Spacing="1">
                                     <Label Style="{StaticResource TableHeader}" Text="UNDERTIME" />
                                     <Label FontSize="{markup:Font 17}" FontAttributes="Bold"
-                                           TextColor="{StaticResource Warning}"
+                                           TextColor="{AppThemeBinding Light={StaticResource Warning}, Dark={StaticResource WarningTextDark}}"
                                            Text="{Binding Summary.UndertimeDisplay}" />
                                 </VerticalStackLayout>
                             </Border>

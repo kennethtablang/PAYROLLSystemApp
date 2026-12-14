@@ -11,9 +11,16 @@ public sealed record BackupInfo(
     long SizeBytes,
     bool IsAutomatic,
     bool IsReadable,
-    string Contents)
+    string Contents,
+    string? SqlPath = null)
 {
     public string FileName => Path.GetFileName(FilePath);
+
+    /// <summary>A plain-text SQL copy sits beside it (<see cref="SqlDump"/>).</summary>
+    public bool HasSqlCopy => SqlPath is not null;
+
+    /// <summary>Readable as it is, or rebuildable from its SQL copy.</summary>
+    public bool IsRestorable => IsReadable || HasSqlCopy;
 
     public string TakenDisplay => TakenLocal.ToString("ddd, dd MMM yyyy HH:mm");
 
@@ -24,7 +31,16 @@ public sealed record BackupInfo(
     public string KindDisplay => IsAutomatic ? "Automatic" : "Manual";
 
     /// <summary>What the file is worth restoring: the row counts, or why it is not.</summary>
-    public string StatusDisplay => IsReadable ? Contents : $"Unreadable — {Contents}";
+    public string StatusDisplay =>
+        IsReadable ? Contents + (HasSqlCopy ? " · SQL copy" : string.Empty)
+        : HasSqlCopy ? $"{Contents} — restorable from its SQL copy"
+        : $"Unreadable — {Contents}";
+}
+
+/// <summary>Whether the live database can be opened and read.</summary>
+public sealed record DatabaseHealth(bool IsHealthy, string Problem)
+{
+    public static readonly DatabaseHealth Healthy = new(true, string.Empty);
 }
 
 /// <summary>Outcome of a backup, restore or archive operation.</summary>
@@ -93,6 +109,21 @@ public interface IDataManagementService
 
     Task<DataOperationResult> RestoreAsync(string filePath, User performedBy);
 
+    /// <summary>Opens the live database and asks SQLite whether it is sound.</summary>
+    Task<DatabaseHealth> CheckDatabaseAsync();
+
+    /// <summary>
+    /// The sign-in screen's restore, for when the database cannot be opened and
+    /// so nobody can sign in. Refused if the database turns out to be readable.
+    /// </summary>
+    Task<DataOperationResult> RecoverAsync(string filePath);
+
+    /// <summary>
+    /// Copies a backup from elsewhere (a USB drive, another PC) into the backup
+    /// folder, with its SQL copy if there is one beside it, so it can be restored.
+    /// </summary>
+    Task<BackupInfo> ImportBackupAsync(string sourcePath);
+
     Task<DataOperationResult> DeleteBackupAsync(string filePath, User performedBy);
 
     // --------------------------------------------------------- FR-094
@@ -156,16 +187,14 @@ public sealed class DataManagementService : IDataManagementService
 
     public static string ArchiveFolder() => Folder("Archive");
 
-    private static string Folder(string name)
-    {
-        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    /// <summary>
+    /// Where a database that could not be opened is moved when a backup replaces
+    /// it. Kept rather than deleted: a specialist may still get rows out of it
+    /// that no backup has.
+    /// </summary>
+    public static string DamagedFolder() => Folder("Damaged");
 
-        var root = string.IsNullOrWhiteSpace(documents) || !Directory.Exists(documents)
-            ? FileSystem.AppDataDirectory
-            : documents;
-
-        return Path.Combine(root, "Payroll MS", name);
-    }
+    private static string Folder(string name) => AppPaths.DocumentsFolder(name);
 
     // =====================================================================
     // FR-093 — settings
@@ -231,10 +260,17 @@ public sealed class DataManagementService : IDataManagementService
         if (!Directory.Exists(folder))
             return (IReadOnlyList<BackupInfo>)Array.Empty<BackupInfo>();
 
-        return Directory.GetFiles(folder, $"*{BackupExtension}")
+        var backups = Directory.GetFiles(folder, $"*{BackupExtension}")
             .Select(Describe)
-            .OrderByDescending(b => b.TakenLocal)
             .ToList();
+
+        // A SQL copy whose .db3 is gone (deleted, or never copied across from
+        // another PC) can still rebuild the database, so it is listed too.
+        backups.AddRange(Directory.GetFiles(folder, $"*{SqlDump.Extension}")
+            .Where(sql => !File.Exists(Path.ChangeExtension(sql, BackupExtension)))
+            .Select(DescribeSqlOnly));
+
+        return backups.OrderByDescending(b => b.TakenLocal).ToList();
     });
 
     public async Task<DataOperationResult> CreateBackupAsync(User performedBy, bool automatic = false)
@@ -265,6 +301,23 @@ public sealed class DataManagementService : IDataManagementService
                     $"The copy could not be verified and was discarded: {info.Contents}");
             }
 
+            // Written from the verified copy, not the live file, so it holds
+            // exactly what the .db3 holds and never competes with live work.
+            var sqlNote = string.Empty;
+
+            try
+            {
+                await Task.Run(() => SqlDump.Write(path, Path.ChangeExtension(path, SqlDump.Extension)))
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                // The .db3 is the backup; the SQL copy is a second line. Losing
+                // it is reported, not allowed to fail the backup.
+                ErrorLog.Write("SQL backup", ex);
+                sqlNote = " The SQL copy could not be written.";
+            }
+
             var settings = await GetSettingsAsync().ConfigureAwait(false);
             settings.LastBackupUtc = DateTime.UtcNow;
 
@@ -276,11 +329,12 @@ public sealed class DataManagementService : IDataManagementService
             await _audit.WriteAsync(AuditActions.BackupCreated, "Backup", null, true,
                 $"{(automatic ? "Automatic" : "Manual")} backup {Path.GetFileName(path)} " +
                 $"({info.SizeDisplay}); {info.Contents}." +
-                (swept > 0 ? $" {swept} older automatic backup(s) removed by the keep-{settings.KeepCount} policy." : ""),
+                (swept > 0 ? $" {swept} older automatic backup(s) removed by the keep-{settings.KeepCount} policy." : "") +
+                sqlNote,
                 performedBy.Username, performedBy.Id).ConfigureAwait(false);
 
             return DataOperationResult.Ok(
-                $"Backed up to {Path.GetFileName(path)}.", $"{info.Contents} · {info.SizeDisplay}");
+                $"Backed up to {Path.GetFileName(path)}.{sqlNote}", $"{info.Contents} · {info.SizeDisplay}");
         }
         catch (Exception ex)
         {
@@ -342,6 +396,9 @@ public sealed class DataManagementService : IDataManagementService
         var automatic = Path.GetFileNameWithoutExtension(path).EndsWith(AutomaticMarker, StringComparison.Ordinal);
         var taken = file.Exists ? file.CreationTime : DateTime.Now;
 
+        var sql = Path.ChangeExtension(path, SqlDump.Extension);
+        var sqlPath = File.Exists(sql) ? sql : null;
+
         try
         {
             using var connection = new SQLiteConnection(path, SQLiteOpenFlags.ReadOnly);
@@ -349,18 +406,83 @@ public sealed class DataManagementService : IDataManagementService
             var integrity = connection.ExecuteScalar<string>("PRAGMA integrity_check");
 
             if (!string.Equals(integrity, "ok", StringComparison.OrdinalIgnoreCase))
-                return new BackupInfo(path, taken, file.Length, automatic, false, integrity ?? "corrupt");
+                return new BackupInfo(path, taken, file.Length, automatic, false, integrity ?? "corrupt", sqlPath);
 
-            var employees = Count(connection, "employees");
-            var payslips = Count(connection, "payslips");
-            var runs = Count(connection, "payroll_runs");
-
-            return new BackupInfo(path, taken, file.Length, automatic, true,
-                $"{employees} employee(s), {runs} run(s), {payslips} payslip(s)");
+            return new BackupInfo(path, taken, file.Length, automatic, true, Contents(connection), sqlPath);
         }
         catch (Exception ex)
         {
-            return new BackupInfo(path, taken, file.Length, automatic, false, ex.GetType().Name);
+            return new BackupInfo(path, taken, file.Length, automatic, false, ex.GetType().Name, sqlPath);
+        }
+    }
+
+    /// <summary>
+    /// A SQL copy with no .db3 beside it. Not rebuilt just to be listed, since
+    /// that is the slow part; the restore rebuilds it and checks it then.
+    /// </summary>
+    private static BackupInfo DescribeSqlOnly(string sqlPath)
+    {
+        var file = new FileInfo(sqlPath);
+        var automatic = Path.GetFileNameWithoutExtension(sqlPath).EndsWith(AutomaticMarker, StringComparison.Ordinal);
+
+        return new BackupInfo(sqlPath, file.CreationTime, file.Length, automatic, false,
+            "SQL copy only", sqlPath);
+    }
+
+    private static string Contents(SQLiteConnection connection)
+    {
+        var employees = Count(connection, "employees");
+        var payslips = Count(connection, "payslips");
+        var runs = Count(connection, "payroll_runs");
+
+        return $"{employees} employee(s), {runs} run(s), {payslips} payslip(s)";
+    }
+
+    /// <summary>
+    /// The file a restore copies into place, and what it holds: the backup
+    /// itself when it opens cleanly, otherwise a database rebuilt from its SQL
+    /// copy in a temporary file (the caller deletes <c>Temporary</c>).
+    /// </summary>
+    private static (string? Path, string Contents, string? Temporary, string Problem) RestoreSource(BackupInfo info)
+    {
+        if (info.IsReadable)
+            return (info.FilePath, info.Contents, null, string.Empty);
+
+        if (info.SqlPath is null)
+            return (null, string.Empty, null, $"That backup cannot be opened: {info.Contents}");
+
+        var rebuilt = Path.Combine(Path.GetTempPath(), $"payroll-rebuild-{Guid.NewGuid():N}{BackupExtension}");
+
+        try
+        {
+            SqlDump.Rebuild(info.SqlPath, rebuilt);
+
+            var check = Describe(rebuilt);
+
+            if (check.IsReadable)
+                return (rebuilt, check.Contents, rebuilt, string.Empty);
+
+            TryDelete(rebuilt);
+            return (null, string.Empty, null, $"The database rebuilt from the SQL copy failed its check: {check.Contents}");
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("SQL restore", ex);
+            TryDelete(rebuilt);
+            return (null, string.Empty, null, "Neither the backup nor its SQL copy could be read.");
+        }
+    }
+
+    private static void TryDelete(string? path)
+    {
+        try
+        {
+            if (path is not null && File.Exists(path))
+                File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // A temporary file Windows will clear eventually.
         }
     }
 
@@ -406,6 +528,10 @@ public sealed class DataManagementService : IDataManagementService
             {
                 file.Delete();
                 removed++;
+
+                var sql = Path.ChangeExtension(file.FullName, SqlDump.Extension);
+                if (File.Exists(sql))
+                    File.Delete(sql);
             }
             catch (IOException)
             {
@@ -426,10 +552,12 @@ public sealed class DataManagementService : IDataManagementService
 
         try
         {
-            File.Delete(filePath);
+            // The .db3 and its SQL copy are one backup to the person deleting it.
+            File.Delete(Path.ChangeExtension(filePath, BackupExtension));
+            File.Delete(Path.ChangeExtension(filePath, SqlDump.Extension));
 
             await _audit.WriteAsync(AuditActions.BackupDeleted, "Backup", null, true,
-                $"Deleted backup {Path.GetFileName(filePath)}.",
+                $"Deleted backup {Path.GetFileNameWithoutExtension(filePath)} (.db3 and SQL copy).",
                 performedBy.Username, performedBy.Id).ConfigureAwait(false);
 
             return DataOperationResult.Ok($"Deleted {Path.GetFileName(filePath)}.");
@@ -454,79 +582,270 @@ public sealed class DataManagementService : IDataManagementService
         if (!IsInsideBackupFolder(filePath) || !File.Exists(filePath))
             return DataOperationResult.Fail("That backup is no longer where it was saved.");
 
-        var info = Describe(filePath);
+        var info = DescribeAny(filePath);
+        var source = RestoreSource(info);
 
-        if (!info.IsReadable)
-            return DataOperationResult.Fail($"That backup cannot be opened: {info.Contents}");
+        if (source.Path is null)
+            return DataOperationResult.Fail(source.Problem);
 
-        // The state about to be replaced is worth keeping. A restore of the
-        // wrong file is otherwise unrecoverable, and it is the single most
-        // destructive thing this application can do.
-        var safety = await CreateBackupAsync(performedBy, automatic: true).ConfigureAwait(false);
-
-        if (!safety.Succeeded)
+        try
         {
-            return DataOperationResult.Fail(
-                "The current database could not be backed up first, so the restore was not attempted. " +
-                safety.Message);
+            // The state about to be replaced is worth keeping. A restore of the
+            // wrong file is otherwise unrecoverable, and it is the single most
+            // destructive thing this application can do.
+            var safety = await CreateBackupAsync(performedBy, automatic: true).ConfigureAwait(false);
+
+            if (!safety.Succeeded)
+            {
+                return DataOperationResult.Fail(
+                    "The current database could not be backed up first, so the restore was not attempted. " +
+                    safety.Message);
+            }
+
+            // Written to the outgoing database, so the copy just taken carries the
+            // record of why it was taken.
+            await _audit.WriteAsync(AuditActions.BackupRestored, "Backup", null, true,
+                $"About to restore {info.FileName} ({source.Contents}).",
+                performedBy.Username, performedBy.Id).ConfigureAwait(false);
+
+            try
+            {
+                await _database.CloseAsync().ConfigureAwait(false);
+
+                File.Copy(source.Path, _database.DatabasePath, overwrite: true);
+
+                // Any journal beside the live file belongs to the database that
+                // was just replaced. Left in place it would be replayed over the
+                // restored one.
+                foreach (var sidecar in Sidecars)
+                {
+                    var stale = _database.DatabasePath + sidecar;
+
+                    if (File.Exists(stale))
+                        File.Delete(stale);
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Write("DataManagementService", ex);
+
+                return DataOperationResult.Fail(
+                    "The database could not be replaced. Nothing was changed; the file may be in use.");
+            }
+
+            // Reopening runs schema creation and seeding, so a backup taken by an
+            // older release gains any tables added since.
+            await _database.GetConnectionAsync().ConfigureAwait(false);
+
+            await _audit.WriteAsync(AuditActions.BackupRestored, "Backup", null, true,
+                $"Restored {info.FileName} taken {info.TakenDisplay} ({source.Contents})" +
+                (source.Temporary is not null ? ", rebuilt from its SQL copy" : string.Empty) +
+                ". The database it replaced was backed up first.",
+                performedBy.Username, performedBy.Id).ConfigureAwait(false);
+        }
+        finally
+        {
+            TryDelete(source.Temporary);
         }
 
-        // Written to the outgoing database, so the copy just taken carries the
-        // record of why it was taken.
-        await _audit.WriteAsync(AuditActions.BackupRestored, "Backup", null, true,
-            $"About to restore {Path.GetFileName(filePath)} ({info.Contents}).",
-            performedBy.Username, performedBy.Id).ConfigureAwait(false);
+        await _session.SignOutAsync(SessionEndReason.DatabaseRestored).ConfigureAwait(false);
+
+        return DataOperationResult.Ok($"Restored {info.FileName}.", source.Contents);
+    }
+
+    /// <summary>The files SQLite keeps beside a database while it works.</summary>
+    private static readonly string[] Sidecars = ["-wal", "-shm", "-journal"];
+
+    /// <summary>The actor named in the audit log for a restore made before anyone could sign in.</summary>
+    private const string SignInScreenActor = "sign-in screen";
+
+    public async Task<DatabaseHealth> CheckDatabaseAsync()
+    {
+        try
+        {
+            var connection = await _database.GetConnectionAsync().ConfigureAwait(false);
+
+            // quick_check reads every page, as integrity_check does, but skips
+            // the index cross-checks that make the full check slow.
+            var result = await connection.ExecuteScalarAsync<string>("PRAGMA quick_check").ConfigureAwait(false);
+
+            return string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase)
+                ? DatabaseHealth.Healthy
+                : new DatabaseHealth(false, result ?? "The database failed its check.");
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write("Database check", ex);
+            return new DatabaseHealth(false, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// <para><b>Why no sign-in.</b> The accounts live in the database that cannot
+    /// be read, so there is nobody to check a password against, and the
+    /// ordinary restore (administrators only) can never be reached.</para>
+    ///
+    /// <para><b>Why that is safe.</b> It is refused whenever the database opens
+    /// cleanly, so it is no way round the permission when things are working.
+    /// It only offers this system's own backups, and the file it replaces is
+    /// moved to <see cref="DamagedFolder"/>, never deleted, so even a wrong
+    /// choice loses nothing. Someone who could damage the file on purpose could
+    /// copy it anyway.</para>
+    /// </summary>
+    public async Task<DataOperationResult> RecoverAsync(string filePath)
+    {
+        var health = await CheckDatabaseAsync().ConfigureAwait(false);
+
+        if (health.IsHealthy)
+        {
+            return DataOperationResult.Fail(
+                "The database opens normally now, so nothing was replaced. Sign in, and if you still " +
+                "need an older copy, an administrator can restore it from Data Management.");
+        }
+
+        if (!IsInsideBackupFolder(filePath) || !File.Exists(filePath))
+            return DataOperationResult.Fail("That backup is no longer where it was saved.");
+
+        var info = DescribeAny(filePath);
+        var source = RestoreSource(info);
+
+        if (source.Path is null)
+            return DataOperationResult.Fail(source.Problem);
+
+        var live = _database.DatabasePath;
+        var damaged = Path.Combine(DamagedFolder(), $"payroll_damaged_{DateTime.Now:yyyy-MM-dd_HHmmss}{BackupExtension}");
+
+        // Two recoveries in one second (a backup that also turned out bad)
+        // must not collide on the name.
+        for (var n = 2; File.Exists(damaged); n++)
+            damaged = Path.Combine(DamagedFolder(), $"payroll_damaged_{DateTime.Now:yyyy-MM-dd_HHmmss}_{n}{BackupExtension}");
+        var moved = new List<(string From, string To)>();
 
         try
         {
             await _database.CloseAsync().ConfigureAwait(false);
+            Directory.CreateDirectory(DamagedFolder());
 
-            File.Copy(filePath, _database.DatabasePath, overwrite: true);
-
-            // Any write-ahead log beside the live file belongs to the database
-            // that was just replaced. Left in place it would be replayed over
-            // the restored one.
-            foreach (var sidecar in new[] { "-wal", "-shm" })
+            // Set aside, journal and all: a journal left beside the restored
+            // file would be replayed over it.
+            foreach (var suffix in new[] { string.Empty }.Concat(Sidecars))
             {
-                var stale = _database.DatabasePath + sidecar;
+                if (!File.Exists(live + suffix))
+                    continue;
 
-                if (File.Exists(stale))
-                    File.Delete(stale);
+                File.Move(live + suffix, damaged + suffix);
+                moved.Add((live + suffix, damaged + suffix));
             }
+
+            File.Copy(source.Path, live, overwrite: false);
         }
         catch (Exception ex)
         {
-            ErrorLog.Write("DataManagementService", ex);
+            ErrorLog.Write("Recovery at sign-in", ex);
+
+            // Put back whatever was moved, so a failed recovery leaves things as
+            // they were found.
+            try
+            {
+                if (moved.Count > 0 && File.Exists(live))
+                    File.Delete(live);
+
+                foreach (var (from, to) in moved)
+                    File.Move(to, from);
+            }
+            catch (Exception undo)
+            {
+                ErrorLog.Write("Recovery at sign-in", undo);
+            }
+
+            TryDelete(source.Temporary);
 
             return DataOperationResult.Fail(
-                "The database could not be replaced. Nothing was changed; the file may be in use.");
+                "The backup could not be put in place. Close any other program using the payroll files " +
+                "and try again.");
         }
 
-        // Reopening runs schema creation and seeding, so a backup taken by an
-        // older release gains any tables added since.
-        await _database.GetConnectionAsync().ConfigureAwait(false);
+        TryDelete(source.Temporary);
+
+        // Reopens, and brings an older backup's tables up to date.
+        var after = await CheckDatabaseAsync().ConfigureAwait(false);
+
+        if (!after.IsHealthy)
+        {
+            return DataOperationResult.Fail(
+                $"The backup was put in place but does not open either: {after.Problem}. Try an older one.");
+        }
 
         await _audit.WriteAsync(AuditActions.BackupRestored, "Backup", null, true,
-            $"Restored {Path.GetFileName(filePath)} taken {info.TakenDisplay} ({info.Contents}). " +
-            $"The database it replaced was backed up first.",
-            performedBy.Username, performedBy.Id).ConfigureAwait(false);
-
-        await _session.SignOutAsync(SessionEndReason.DatabaseRestored).ConfigureAwait(false);
+            $"Restored {info.FileName} taken {info.TakenDisplay} ({source.Contents})" +
+            (source.Temporary is not null ? ", rebuilt from its SQL copy," : string.Empty) +
+            $" from the sign-in screen, because the database could not be opened: {health.Problem}. " +
+            $"The damaged file was kept as {damaged}.",
+            SignInScreenActor).ConfigureAwait(false);
 
         return DataOperationResult.Ok(
-            $"Restored {Path.GetFileName(filePath)}.", info.Contents);
+            $"Restored the backup taken {info.TakenDisplay}.",
+            $"The damaged file was kept in {DamagedFolder()}.");
     }
+
+    public Task<BackupInfo> ImportBackupAsync(string sourcePath) => Task.Run(() =>
+    {
+        var extension = Path.GetExtension(sourcePath);
+
+        if (!extension.Equals(BackupExtension, StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(SqlDump.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException("Choose a .db3 backup or its .sql copy.");
+        }
+
+        var folder = BackupFolder();
+        Directory.CreateDirectory(folder);
+
+        // Already one of ours: nothing to copy.
+        if (IsInsideBackupFolder(sourcePath))
+            return DescribeAny(sourcePath);
+
+        var name = $"payroll_{DateTime.Now:yyyy-MM-dd_HHmmss}_{ImportedMarker}";
+
+        for (var n = 2; File.Exists(Path.Combine(folder, name + BackupExtension)) ||
+                        File.Exists(Path.Combine(folder, name + SqlDump.Extension)); n++)
+            name = $"payroll_{DateTime.Now:yyyy-MM-dd_HHmmss}_{n}_{ImportedMarker}";
+
+        var target = Path.Combine(folder, name + extension.ToLowerInvariant());
+        File.Copy(sourcePath, target);
+
+        // The other half of the pair, if it travelled with it.
+        var otherExtension = extension.Equals(BackupExtension, StringComparison.OrdinalIgnoreCase)
+            ? SqlDump.Extension
+            : BackupExtension;
+        var other = Path.ChangeExtension(sourcePath, otherExtension);
+
+        if (File.Exists(other))
+            File.Copy(other, Path.Combine(folder, name + otherExtension));
+
+        return DescribeAny(target);
+    });
+
+    private const string ImportedMarker = "imported";
+
+    private static BackupInfo DescribeAny(string path) =>
+        Path.GetExtension(path).Equals(SqlDump.Extension, StringComparison.OrdinalIgnoreCase) &&
+        !File.Exists(Path.ChangeExtension(path, BackupExtension))
+            ? DescribeSqlOnly(path)
+            : Describe(Path.ChangeExtension(path, BackupExtension));
 
     private static bool IsInsideBackupFolder(string filePath)
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return false;
 
-        var folder = Path.GetFullPath(BackupFolder());
+        var folder = Path.GetFullPath(BackupFolder()).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var file = Path.GetFullPath(filePath);
+        var extension = Path.GetExtension(file);
 
         return file.StartsWith(folder, StringComparison.OrdinalIgnoreCase) &&
-               Path.GetExtension(file).Equals(BackupExtension, StringComparison.OrdinalIgnoreCase);
+               (extension.Equals(BackupExtension, StringComparison.OrdinalIgnoreCase) ||
+                extension.Equals(SqlDump.Extension, StringComparison.OrdinalIgnoreCase));
     }
 
     // =====================================================================

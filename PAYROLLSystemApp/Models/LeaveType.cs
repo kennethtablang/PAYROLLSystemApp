@@ -61,6 +61,15 @@ public class LeaveType
     public bool AccruesMonthly { get; set; }
 
     /// <summary>
+    /// For an upfront grant: whether someone hired during the year gets only
+    /// the share for the months left, counting the month they joined. Hired in
+    /// September, 10 days becomes 10 × 4 ÷ 12 = 3.33. Off, the whole year's
+    /// grant is given whatever the hiring date. Ignored for a monthly accrual,
+    /// which is earned month by month anyway.
+    /// </summary>
+    public bool ProratesInHiringYear { get; set; }
+
+    /// <summary>
     /// Art. 95: unused Service Incentive Leave is convertible to cash at year
     /// end and on separation. Read by final pay (FR-062), not by an ordinary run.
     /// </summary>
@@ -83,7 +92,9 @@ public class LeaveType
     [Ignore]
     public string CreditsDisplay => AccruesMonthly
         ? $"{DefaultAnnualCredits:0.##} a year, accrued monthly"
-        : $"{DefaultAnnualCredits:0.##} a year";
+        : ProratesInHiringYear
+            ? $"{DefaultAnnualCredits:0.##} a year, prorated in the hiring year"
+            : $"{DefaultAnnualCredits:0.##} a year";
 
     [Ignore]
     public string AppliesToDisplay => LeaveEnumNames.Display(AppliesTo);
@@ -91,7 +102,8 @@ public class LeaveType
     /// <summary>
     /// Credits an employee has earned by a given date in the year.
     ///
-    /// <para>An upfront grant is whole from 1 January. A monthly accrual is
+    /// <para>An upfront grant is whole from 1 January, or from the hiring month
+    /// as a share of the year when <see cref="ProratesInHiringYear"/> is on. A monthly accrual is
     /// earned a twelfth at a time, and only for months the employee was actually
     /// employed — someone hired in September has not earned a full year of
     /// Service Incentive Leave by December.</para>
@@ -108,7 +120,14 @@ public class LeaveType
             return 0m;
 
         if (!AccruesMonthly)
-            return DefaultAnnualCredits;
+        {
+            if (!ProratesInHiringYear || hireDate.Year != year)
+                return DefaultAnnualCredits;
+
+            // The months left in the year, counting the month they joined.
+            var monthsLeft = 12 - hireDate.Month + 1;
+            return Math.Round(DefaultAnnualCredits * monthsLeft / 12m, 2, MidpointRounding.AwayFromZero);
+        }
 
         var firstMonth = hireDate.Year == year ? hireDate.Month : 1;
 

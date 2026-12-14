@@ -50,7 +50,7 @@
 
                 <!-- ================== RUN PICKER ================== -->
                 <Border Grid.Row="0" Style="{StaticResource Card}" Padding="16,12">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="12">
 
                         <Label Grid.Column="0"
                                Style="{StaticResource FieldLabel}"
@@ -73,16 +73,24 @@
 
                         <Button Grid.Column="3"
                                 Style="{StaticResource PrimaryButton}"
-                                Text="Save sheet"
+                                Text="Save &amp; calculate"
                                 VerticalOptions="Center"
                                 Command="{Binding SaveCommand}" />
+
+                        <!-- Saves anything unsaved, recalculates and sends the run to
+                             the approver: no trip back to Payroll Runs. -->
+                        <Button Grid.Column="4"
+                                Style="{StaticResource SecondaryButton}"
+                                Text="Submit for approval"
+                                VerticalOptions="Center"
+                                Command="{Binding SubmitCommand}" />
                     </Grid>
                 </Border>
 
                 <!-- ================== MESSAGES =================== -->
                 <Grid Grid.Row="1">
                     <Label FontSize="{markup:Font 12}"
-                           TextColor="{StaticResource Success}"
+                           TextColor="{AppThemeBinding Light={StaticResource Success}, Dark={StaticResource SuccessTextDark}}"
                            Text="{Binding StatusMessage}"
                            IsVisible="{Binding HasStatus}" />
 
