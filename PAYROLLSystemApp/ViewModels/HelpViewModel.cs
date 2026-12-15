@@ -344,6 +344,22 @@ public sealed partial class HelpViewModel : BaseViewModel, IDisposable
         Reveal(row.Request.PackagePath);
     }
 
+    /// <summary>
+    /// Writes the manual for this version as a web page and opens it in the
+    /// browser (see <see cref="UserManual"/>).
+    /// </summary>
+    [RelayCommand]
+    private Task OpenManualAsync() => RunAsync(async () =>
+    {
+        var path = await UserManual.WriteAsync();
+
+        if (!await Launcher.Default.OpenAsync(new OpenFileRequest("User manual", new ReadOnlyFile(path))))
+        {
+            Reveal(path);
+            ShowStatus($"The manual is saved as {path}. Open it with a web browser.");
+        }
+    });
+
     [RelayCommand]
     private void OpenRequestsFolder()
     {

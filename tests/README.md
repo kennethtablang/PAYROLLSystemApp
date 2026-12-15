@@ -28,6 +28,8 @@ lines. What it covers today:
 - **The legacy screen (`Sample.jpg`):** every earning on the client's old
   screen reproduced to the centavo. With the old screen's deductions set as
   fixed contribution amounts, the net pay matches it too (₱7,700.85).
+- **The user manual:** the copy shipped with the app turns into the page
+  Help & Updates opens, and every link in its Contents lands on a heading.
 - **Restoring at the sign-in screen:** a damaged database is detected and
   restored from a backup, from a SQL copy, or from a file brought in from
   elsewhere. The damaged file is kept. Restoring is refused while the database

@@ -21,6 +21,25 @@
                    Text="{Binding ErrorMessage}"
                    IsVisible="{Binding HasError}" />
 
+            <!-- ============ USER MANUAL ============ -->
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <VerticalStackLayout Grid.Column="0" Spacing="1">
+                        <Label Style="{StaticResource SectionHeading}" Text="User manual" />
+                        <Label Style="{StaticResource Faint}"
+                               LineBreakMode="WordWrap"
+                               Text="{Binding CurrentVersion, StringFormat='How to use the system, step by step: setup, every cut-off, special runs, administration and troubleshooting ({0}). It opens in your web browser, where Ctrl+F searches it and Ctrl+P prints it.'}" />
+                    </VerticalStackLayout>
+
+                    <Button Grid.Column="1"
+                            Style="{StaticResource PrimaryButton}"
+                            Text="Open the manual"
+                            VerticalOptions="Center"
+                            IsEnabled="{Binding IsNotBusy}"
+                            Command="{Binding OpenManualCommand}" />
+                </Grid>
+            </Border>
+
             <!-- ============ UPDATES ============ -->
             <Border Style="{StaticResource Card}">
                 <VerticalStackLayout Spacing="10">

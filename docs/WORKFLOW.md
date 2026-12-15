@@ -74,6 +74,9 @@ mid-cut-off means the figures were computed by two versions.
 ```powershell
 # 1. Write the "## 1.2" section in CHANGELOG.md, in plain words for payroll
 #    staff, naming each REQ- it answers.
+#    If staff will see the change, update the manual too
+#    (PAYROLLSystemApp\Resources\Styles\tutorial.md, opened from Help & Updates)
+#    and the "describes version x.y" line at its top.
 
 # 2. Build: sets the version, publishes, compiles the installer and its .sha256
 .\build-installer.ps1 -Version 1.2
@@ -171,7 +174,7 @@ clients.
 ## Known gaps
 
 - **The regression checks don't cover everything yet.** `tests/PayrollChecks`
-  (154 checks) covers transactions, payroll runs of every kind, statutory
+  (159 checks) covers transactions, payroll runs of every kind, statutory
   tables, leave credits, the legacy screen's pricing and deductions (with
   fixed contributions), SQL backups, sign-in recovery and the policy choices. Not yet: reports, attendance-based
   (punch) pay, holidays on the attendance path, and employee import.

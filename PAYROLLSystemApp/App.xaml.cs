@@ -41,7 +41,19 @@ namespace PAYROLLSystemApp
                 Width = 1280,
                 Height = 800,
                 MinimumWidth = 900,
-                MinimumHeight = 620
+                MinimumHeight = 620,
+
+                // No title text drawn above the app: the sidebar already names
+                // it. The window keeps its Title, so the taskbar and Alt+Tab
+                // still say "Payroll Management System", and the minimise,
+                // maximise and close buttons stay. Test data keeps its warning
+                // line, so a test copy is never mistaken for the real payroll.
+                TitleBar = new TitleBar
+                {
+                    Title = Services.AppPaths.IsTestData
+                        ? $"TEST DATA ({Services.AppPaths.DataDirectory})"
+                        : string.Empty
+                }
             };
 
             // The native window only exists once the handler is attached; the

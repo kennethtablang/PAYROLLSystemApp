@@ -4,7 +4,7 @@ This guide walks through the Payroll Management System from the first sign-in to
 
 Part 1 explains the three kinds of account. Part 2 is the one-time setup. Part 3 is the routine you repeat every cut-off. The later parts cover special runs, year-end work, administration (including updates and reporting a problem) and troubleshooting.
 
-> **Governing specification:** `REQUIREMENTS.md` in this folder. `plan.md` describes a separate web-based build; only its Philippine payroll rules apply here.
+> **Opening this manual:** in the app, go to **Help & Updates** and click **Open the manual**. It opens in your web browser, always for the version you have installed. **Ctrl+F** searches it and **Ctrl+P** prints it.
 
 ---
 
@@ -41,7 +41,7 @@ The Payroll Officer is narrower on purpose: **whoever keys the hours does not se
 
 ### 1.2 The screen layout
 
-After sign-in you see a fixed sidebar on the left, a top bar with the page title, the **ⓘ** button (version and updates, see 7.5), a live clock and **Sign out**, and a footer showing who is signed in and the version number. The sidebar lists only the sections your role can open, each with an icon. At the bottom of the sidebar, **Settings** holds the theme, your account and password, printing choices and the screen you start on (7.4), and **Help & Updates** holds updates, release notes and the problem-report form (7.5, 7.6).
+After sign-in you see a fixed sidebar on the left, a top bar with the page title, the **ⓘ** button (version and updates, see 7.5), a live clock and **Sign out**, and a footer showing who is signed in and the version number. The sidebar lists only the sections your role can open, each with an icon. At the bottom of the sidebar, **Settings** holds the theme, your account and password, printing choices and the screen you start on (7.4), and **Help & Updates** holds this manual, updates, release notes and the problem-report form (7.5, 7.6).
 
 The **Dashboard** opens first, unless you chose another start-up screen in **Settings**. Its **Needs attention** list shows what is waiting on you, each item with a button to the screen that deals with it. Amber items stop a payroll from being paid; blue ones are reminders.
 
@@ -75,7 +75,7 @@ Above the list are headline figures: active employees, draft runs, runs awaiting
 | ADMINISTRATION | User Accounts | ✓ | — | — |
 | | Audit Log | ✓ | — | — |
 | | Backup & Archive | ✓ | — | — |
-| | Settings | ✓ | ✓ | ✓ |
+| SYSTEM | Settings | ✓ | ✓ | ✓ |
 | | Help & Updates | ✓ | ✓ | ✓ |
 
 ### 1.3 The workflow at a glance

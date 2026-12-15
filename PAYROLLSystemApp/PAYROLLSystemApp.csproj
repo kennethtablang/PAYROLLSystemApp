@@ -70,12 +70,17 @@
 
 		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
 		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+
+		<!-- The staff manual, opened from Help & Updates as a web page (UserManual.cs). -->
+		<MauiAsset Include="Resources\Styles\tutorial.md" LogicalName="manual.md" />
 	</ItemGroup>
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+		<!-- Turns the manual (Markdown) into the page Help & Updates opens. -->
+		<PackageReference Include="Markdig" Version="1.6.0" />
 		<PackageReference Include="sqlite-net-pcl" Version="1.9.172" />
 		<PackageReference Include="SQLitePCLRaw.bundle_green" Version="2.1.11" />
 		<!-- Pin the native SQLite binaries above the versions flagged by GHSA-2m69-gcr7-jv3q (NFR-018). -->

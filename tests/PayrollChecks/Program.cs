@@ -46,6 +46,7 @@ try
     await StatutoryChecks.RunAsync(root);
     await LeaveAndRunTypeChecks.RunAsync(root);
     await LegacyScreenChecks.RunAsync(root);
+    ManualChecks.Run(appBin);
 }
 catch (Exception ex)
 {

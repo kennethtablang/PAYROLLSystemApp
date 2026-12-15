@@ -17,6 +17,23 @@ Format for a new version (newest at the top, heading must be `## <version>`):
 - ...
 ```
 
+## 1.9
+
+### Added
+- **The user manual opens from Help & Updates.** Click **Open the manual**
+  at the top of Help & Updates. It opens in your web browser, where Ctrl+F
+  searches it and Ctrl+P prints it. The manual comes with the app, so it
+  always matches the version you have installed, and it now describes
+  version 1.8 and later: the Payroll Officer account, the shorter payroll
+  steps, the policy choices, fixed contribution amounts, updates and
+  reporting a problem.
+
+### Changed
+- **No title line above the app.** The strip at the very top of the window no
+  longer repeats "Payroll Management System"; the sidebar already shows it.
+  The minimise, maximise and close buttons stay where they were, and the
+  taskbar still shows the app's name.
+
 ## 1.8
 
 ### Added
